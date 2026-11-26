@@ -1,0 +1,3626 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Condomínio ARP: Missão IP → MAC | PPGCOMP - UFPA</title>
+  <style>
+    /* =========================================================================
+       DESIGN SYSTEM & TOKENS (CSS3 PURO — SEM DEPENDÊNCIAS EXTERNAS)
+       Paleta semântica pedagógica:
+         - IP (Lógico): Azul Celeste (#38bdf8)
+         - MAC (Físico): Âmbar/Dourado (#fbbf24)
+         - Broadcast (FF:FF): Coral/Rosa Vibrante (#fb7185)
+         - Unicast / Cache Hit: Verde Esmeralda & Ciano (#34d399 / #22d3ee)
+    ========================================================================= */
+    :root {
+      --bg-app: #0b1120;
+      --bg-panel: #111827;
+      --bg-card: #1e293b;
+      --bg-card-soft: #162033;
+      --border-subtle: rgba(148, 163, 184, 0.18);
+      --border-strong: rgba(148, 163, 184, 0.34);
+
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+
+      --color-ip: #38bdf8;
+      --color-ip-bg: rgba(56, 189, 248, 0.14);
+      --color-mac: #fbbf24;
+      --color-mac-bg: rgba(251, 191, 36, 0.14);
+      --color-broadcast: #fb7185;
+      --color-broadcast-bg: rgba(244, 63, 94, 0.16);
+      --color-unicast: #34d399;
+      --color-unicast-bg: rgba(16, 185, 129, 0.16);
+      --color-warn: #f59e0b;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 20px;
+
+      --shadow-card: 0 10px 30px rgba(2, 6, 23, 0.45);
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, "Noto Sans", sans-serif;
+      --font-mono: ui-monospace, "Cascadia Code", "Fira Code", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background: radial-gradient(circle at top left, #172554 0%, #0b1120 48%, #070b14 100%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* =========================================================================
+       LAYOUT ESTRUTURAL RESPONSIVO
+    ========================================================================= */
+    .app-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 12px 16px 10px;
+      gap: 12px;
+    }
+
+    /* Cabeçalho Superior */
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(17, 24, 39, 0.88);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 10px 16px;
+      backdrop-filter: blur(10px);
+      box-shadow: var(--shadow-card);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0284c7, #10b981);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.35);
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 1.12rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      line-height: 1.15;
+    }
+
+    .brand-sub {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 3px;
+    }
+
+    .tag-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .tag-ip { background: var(--color-ip-bg); color: var(--color-ip); border: 1px solid rgba(56, 189, 248, 0.32); }
+    .tag-mac { background: var(--color-mac-bg); color: var(--color-mac); border: 1px solid rgba(251, 191, 36, 0.32); }
+    .tag-bc { background: var(--color-broadcast-bg); color: var(--color-broadcast); border: 1px solid rgba(244, 63, 94, 0.35); }
+    .tag-uc { background: var(--color-unicast-bg); color: var(--color-unicast); border: 1px solid rgba(16, 185, 129, 0.35); }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .progress-chip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .progress-bar-mini {
+      width: 72px;
+      height: 8px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .progress-bar-mini-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #34d399);
+      transition: width 0.35s ease;
+    }
+
+    /* Botões Estilizados */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      background: linear-gradient(180deg, #273549 0%, #1e293b 100%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.84rem;
+      font-weight: 700;
+      padding: 8px 13px;
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      border-color: rgba(148, 163, 184, 0.6);
+      box-shadow: 0 6px 16px rgba(2, 6, 23, 0.45);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 55%, #10b981 100%);
+      border-color: rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+      box-shadow: 0 8px 24px rgba(14, 165, 233, 0.35);
+      padding: 12px 26px;
+      font-size: 1rem;
+      border-radius: 14px;
+    }
+
+    .btn-primary:hover {
+      box-shadow: 0 10px 28px rgba(16, 185, 129, 0.45);
+    }
+
+    .btn-broadcast {
+      background: linear-gradient(135deg, #e11d48 0%, #f43f5e 100%);
+      border-color: rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(244, 63, 94, 0.35);
+    }
+
+    .btn-action {
+      background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+      border-color: rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.32);
+    }
+
+    .btn-icon-only {
+      padding: 8px 10px;
+    }
+
+    /* Grade Principal: Palco Canvas + HUD Lateral */
+    .main-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(330px, 0.95fr);
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    /* =========================================================================
+       PALCO DO JOGO (CANVAS + CONTROLES EXTERNOS)
+    ========================================================================= */
+    .stage-column {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 900 / 620;
+      background: #0f172a;
+      border-radius: var(--radius-xl);
+      border: 2px solid var(--border-subtle);
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Toast Pedagógico Flutuante (substitui alert) */
+    .toast-layer {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      pointer-events: none;
+      width: min(92%, 580px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .toast-pill {
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-align: center;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      animation: toastIn 0.25s ease-out;
+    }
+
+    .toast-info { background: rgba(15, 23, 42, 0.92); color: #e2e8f0; border-color: rgba(56, 189, 248, 0.5); }
+    .toast-warn { background: rgba(120, 53, 15, 0.94); color: #fef3c7; border-color: rgba(251, 191, 36, 0.65); }
+    .toast-success { background: rgba(6, 78, 59, 0.94); color: #d1fae5; border-color: rgba(52, 211, 153, 0.7); }
+    .toast-error { background: rgba(136, 19, 55, 0.94); color: #ffe4e6; border-color: rgba(251, 113, 133, 0.7); }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-8px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Barra de Controles Abaixo do Canvas */
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(17, 24, 39, 0.88);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 10px 14px;
+    }
+
+    .keyboard-hints {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.79rem;
+      color: var(--text-secondary);
+    }
+
+    .hint-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    kbd {
+      display: inline-block;
+      padding: 2px 7px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #f8fafc;
+      background: #0f172a;
+      border: 1px solid #475569;
+      border-bottom-width: 2px;
+      border-radius: 6px;
+    }
+
+    .quick-action-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* D-Pad Tátil para Celulares/Tablets */
+    .touch-controls {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(17, 24, 39, 0.92);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 12px 16px;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 48px);
+      grid-template-rows: repeat(3, 44px);
+      gap: 5px;
+    }
+
+    .dpad-btn {
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 1.15rem;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .dpad-btn:active, .dpad-btn.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      transform: scale(0.95);
+    }
+
+    .touch-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+      max-width: 220px;
+    }
+
+    .touch-actions .btn {
+      padding: 13px 14px;
+      font-size: 0.9rem;
+    }
+
+    /* =========================================================================
+       PAINEL PEDAGÓGICO LATERAL (HUD)
+    ========================================================================= */
+    .hud-column {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .hud-card {
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 13px 14px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hud-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      padding-bottom: 8px;
+    }
+
+    .hud-title {
+      font-size: 0.86rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    /* Painel de Métricas (4 indicadores) */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .metric-box {
+      background: var(--bg-card-soft);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 8px 10px;
+      text-align: center;
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: 1.32rem;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .metric-label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+      font-weight: 600;
+    }
+
+    .val-ip { color: var(--color-ip); }
+    .val-bc { color: var(--color-broadcast); }
+    .val-uc { color: var(--color-unicast); }
+    .val-warn { color: var(--color-warn); }
+
+    .efficiency-bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .efficiency-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.73rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .efficiency-track {
+      height: 10px;
+      border-radius: 999px;
+      background: #0f172a;
+      overflow: hidden;
+      display: flex;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .eff-seg-unicast {
+      background: linear-gradient(90deg, #059669, #34d399);
+      height: 100%;
+      transition: width 0.4s ease;
+    }
+
+    .eff-seg-broadcast {
+      background: linear-gradient(90deg, #e11d48, #fb7185);
+      height: 100%;
+      transition: width 0.4s ease;
+    }
+
+    /* Banner de Consulta Automática da Tabela ARP (Cache Miss / Cache Hit) */
+    .arp-lookup-banner {
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 0.76rem;
+      font-weight: 700;
+      line-height: 1.35;
+      border: 1px solid transparent;
+      display: none;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .arp-lookup-banner.visible {
+      display: flex;
+      animation: bannerPop 0.28s ease-out;
+    }
+
+    .arp-banner-miss {
+      background: rgba(244, 63, 94, 0.16);
+      border-color: rgba(251, 113, 133, 0.55);
+      color: #fecdd3;
+    }
+
+    .arp-banner-hit {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: rgba(34, 211, 238, 0.75);
+      color: #a7f3d0;
+    }
+
+    .arp-banner-learned {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #bae6fd;
+    }
+
+    @keyframes bannerPop {
+      0% { opacity: 0; transform: translateY(-4px) scale(0.98); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Tabela ARP Permanente & Histórico */
+    .arp-table-wrap {
+      overflow-x: auto;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background: #0b1222;
+    }
+
+    table.arp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.81rem;
+    }
+
+    table.arp-table th {
+      text-align: left;
+      padding: 8px 10px;
+      font-size: 0.71rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      background: rgba(30, 41, 59, 0.75);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    table.arp-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+      vertical-align: middle;
+    }
+
+    table.arp-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .arp-row-new {
+      animation: rowFlash 1.2s ease-out;
+    }
+
+    .arp-row-active {
+      background: rgba(16, 185, 129, 0.22);
+      box-shadow: inset 4px 0 0 #22d3ee;
+    }
+
+    .arp-row-hit-blink {
+      animation: cacheHitBlink 0.7s ease-in-out 3;
+    }
+
+    @keyframes rowFlash {
+      0% { background: rgba(56, 189, 248, 0.42); }
+      100% { background: transparent; }
+    }
+
+    @keyframes cacheHitBlink {
+      0%, 100% { background: rgba(16, 185, 129, 0.22); box-shadow: inset 4px 0 0 #22d3ee; }
+      50% { background: rgba(34, 211, 238, 0.44); box-shadow: inset 4px 0 0 #a7f3d0, 0 0 14px rgba(34, 211, 238, 0.4); }
+    }
+
+    .arp-meta-line {
+      display: block;
+      font-size: 0.67rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+      font-family: var(--font-mono);
+    }
+
+    .mono-ip {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--color-ip);
+      white-space: nowrap;
+    }
+
+    .mono-mac {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      color: #fef3c7;
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      padding: 2px 7px;
+      border-radius: 6px;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.69rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .status-cached { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.35); }
+    .status-target { background: rgba(16, 185, 129, 0.32); color: #ecfeff; border: 1px solid rgba(34, 211, 238, 0.8); animation: pulseSoft 1.2s infinite; }
+
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.68; }
+    }
+
+    .arp-empty {
+      padding: 16px 14px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      line-height: 1.5;
+    }
+
+    /* Mini-Console de Rede em Tempo Real */
+    .console-card {
+      flex: 1;
+      min-height: 185px;
+    }
+
+    .packet-console {
+      flex: 1;
+      max-height: 225px;
+      min-height: 145px;
+      overflow-y: auto;
+      background: #060b16;
+      border: 1px solid rgba(51, 65, 85, 0.85);
+      border-radius: var(--radius-md);
+      padding: 9px 10px;
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      scroll-behavior: smooth;
+    }
+
+    .log-entry {
+      padding: 6px 8px;
+      border-radius: 7px;
+      border-left: 3px solid transparent;
+      background: rgba(15, 23, 42, 0.82);
+      word-break: break-word;
+      line-height: 1.38;
+      animation: logFade 0.2s ease-out;
+    }
+
+    @keyframes logFade {
+      from { opacity: 0; transform: translateX(-6px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .log-time {
+      color: #64748b;
+      margin-right: 6px;
+      font-size: 0.67rem;
+    }
+
+    .log-request { border-left-color: #f43f5e; color: #fecdd3; background: rgba(136, 19, 55, 0.22); }
+    .log-reply   { border-left-color: #10b981; color: #a7f3d0; background: rgba(6, 78, 59, 0.24); }
+    .log-hit     { border-left-color: #22d3ee; color: #d1fae5; background: rgba(6, 95, 70, 0.34); }
+    .log-warn    { border-left-color: #f59e0b; color: #fde68a; background: rgba(120, 53, 15, 0.24); }
+    .log-reject  { border-left-color: #fb7185; color: #fda4af; background: rgba(76, 5, 25, 0.28); }
+    .log-info    { border-left-color: #94a3b8; color: #cbd5e1; }
+
+    /* =========================================================================
+       MODAIS / TELAS SOBREPOSTAS (INICIAL, AJUDA E FINAL PEDAGÓGICA)
+    ========================================================================= */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .overlay-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(100%, 780px);
+      max-height: 92vh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #131e33 0%, #0d1526 100%);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 22px;
+      padding: 26px 26px 22px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      animation: modalPop 0.25s ease-out;
+    }
+
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.95) translateY(10px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-header {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .modal-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .modal-header h2 {
+      font-size: clamp(1.35rem, 2.8vw, 1.85rem);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    .modal-lead {
+      max-width: 640px;
+      font-size: 0.94rem;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .control-box {
+      background: rgba(30, 41, 59, 0.68);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 14px 12px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .control-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      font-size: 1.25rem;
+    }
+
+    .control-box h3 {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+
+    .control-box p {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .concept-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .concept-item {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .concept-item h4 {
+      font-size: 0.86rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .concept-item p {
+      font-size: 0.79rem;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .final-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .final-stat {
+      background: rgba(30, 41, 59, 0.72);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 12px 10px;
+      text-align: center;
+    }
+
+    .final-stat .num {
+      font-family: var(--font-mono);
+      font-size: 1.5rem;
+      font-weight: 900;
+    }
+
+    .final-stat .lbl {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+      font-weight: 600;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-top: 4px;
+    }
+
+    /* =========================================================================
+       RODAPÉ ACADÊMICO
+    ========================================================================= */
+    .academic-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      border-top: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .academic-footer strong {
+      color: var(--text-secondary);
+      font-weight: 700;
+    }
+
+    /* =========================================================================
+       RESPONSIVIDADE (TABLET E MOBILE)
+    ========================================================================= */
+    @media (max-width: 1060px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+      .packet-console {
+        max-height: 175px;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .app-shell {
+        padding: 8px 10px;
+      }
+      .controls-grid,
+      .concept-grid {
+        grid-template-columns: 1fr;
+      }
+      .final-stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .keyboard-hints {
+        display: none;
+      }
+      .touch-controls {
+        display: flex;
+      }
+    }
+
+    @media (hover: none) and (pointer: coarse) {
+      .touch-controls {
+        display: flex;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-shell">
+    <!-- ==================== CABEÇALHO SUPERIOR ==================== -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 11l18-5v12L3 14v-3z"/>
+            <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Condomínio ARP: Missão IP → MAC</h1>
+          <div class="brand-sub">
+            <span class="tag-pill tag-ip">IP = Lógico</span>
+            <span class="tag-pill tag-mac">MAC = Físico</span>
+            <span class="tag-pill tag-bc">Broadcast FF:FF</span>
+            <span class="tag-pill tag-uc">Cache Unicast</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <div class="progress-chip" title="Progresso das 10 entregas">
+          <span>Entregas: <strong id="hdrProgress">0 / 10</strong></span>
+          <div class="progress-bar-mini">
+            <div class="progress-bar-mini-fill" id="hdrProgressFill"></div>
+          </div>
+        </div>
+
+        <button class="btn btn-icon-only" id="btnMute" title="Ativar/Silenciar áudio sintetizado" aria-label="Alternar áudio">
+          <svg id="iconSoundOn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="iconSoundOff" style="display:none;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+
+        <button class="btn" id="btnHelp" title="Regras e Controles">? Ajuda</button>
+        <button class="btn" id="btnRestartTop" title="Sortear novos mapeamentos IP/MAC e reiniciar">↻ Reiniciar</button>
+      </div>
+    </header>
+
+    <!-- ==================== CONTEÚDO PRINCIPAL ==================== -->
+    <main class="main-grid">
+      <!-- COLUNA ESQUERDA: CANVAS 2D + CONTROLES EXTERNOS -->
+      <section class="stage-column">
+        <div class="canvas-wrapper" id="canvasWrapper">
+          <div class="toast-layer" id="toastLayer" aria-live="polite"></div>
+          <canvas id="gameCanvas" aria-label="Cenário do Condomínio ARP"></canvas>
+        </div>
+
+        <!-- Barra de Controles Externos (Teclado + Atalhos Clicáveis) -->
+        <div class="controls-bar">
+          <div class="keyboard-hints">
+            <span class="hint-item"><kbd>↑↓←→</kbd> ou <kbd>WASD</kbd> Andar</span>
+            <span class="hint-item"><kbd>Espaço</kbd> / <kbd>B</kbd> Pegar ou Entregar</span>
+            <span class="hint-item"><kbd>G</kbd> (ou <kbd>Espaço</kbd> no Saguão) Buzina Broadcast</span>
+          </div>
+          <div class="quick-action-group">
+            <button class="btn btn-action" id="btnQuickAction" title="Pegar encomenda na Portaria ou Entregar na Porta">
+              📦 Pegar / Entregar (<kbd>Espaço</kbd>)
+            </button>
+            <button class="btn btn-broadcast" id="btnQuickBroadcast" title="Disparar Buzina ARP Request (Broadcast FF:FF) no Saguão Central">
+              📯 Buzina Broadcast (<kbd>G</kbd>)
+            </button>
+          </div>
+        </div>
+
+        <!-- Controles Táteis para Celular / Tablet -->
+        <div class="touch-controls" id="touchControls">
+          <div class="dpad" aria-label="Direcional tátil">
+            <div></div>
+            <button class="dpad-btn" data-dir="up" aria-label="Mover para cima">▲</button>
+            <div></div>
+            <button class="dpad-btn" data-dir="left" aria-label="Mover para esquerda">◀</button>
+            <div style="display:grid;place-items:center;color:#64748b;font-size:0.7rem;font-weight:700;">ARP</div>
+            <button class="dpad-btn" data-dir="right" aria-label="Mover para direita">▶</button>
+            <div></div>
+            <button class="dpad-btn" data-dir="down" aria-label="Mover para baixo">▼</button>
+            <div></div>
+          </div>
+          <div class="touch-actions">
+            <button class="btn btn-action" id="btnTouchAction">📦 Pegar / Entregar</button>
+            <button class="btn btn-broadcast" id="btnTouchBroadcast">📯 Buzina Broadcast (G)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- COLUNA DIREITA: PAINEL PEDAGÓGICO (HUD) -->
+      <aside class="hud-column">
+        <!-- 1. Painel de Métricas -->
+        <div class="hud-card">
+          <div class="hud-card-header">
+            <div class="hud-title">📊 Métricas de Rede</div>
+            <span class="tag-pill tag-ip" id="badgeDeliveryCount">0 / 10 entregas</span>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <div class="metric-val val-bc" id="statBroadcasts">0</div>
+              <div class="metric-label">Broadcasts (Buzinas)</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-val val-uc" id="statCacheHits">0</div>
+              <div class="metric-label">Cache Hits (Tabela ARP)</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-val val-warn" id="statExtraBroadcasts">0</div>
+              <div class="metric-label">Broadcasts Desnecessários</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-val val-ip" id="statEfficiency">100%</div>
+              <div class="metric-label">Eficiência ARP</div>
+            </div>
+          </div>
+
+          <div class="efficiency-bar-wrap">
+            <div class="efficiency-labels">
+              <span style="color:#34d399;">Unicast Silencioso (Cache)</span>
+              <span style="color:#fb7185;">Ruído de Broadcast</span>
+            </div>
+            <div class="efficiency-track" title="Proporção entre Cache Hits e Broadcasts disparados">
+              <div class="eff-seg-unicast" id="barUnicast" style="width: 50%;"></div>
+              <div class="eff-seg-broadcast" id="barBroadcast" style="width: 50%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Tabela ARP Permanente (Cache & Histórico) -->
+        <div class="hud-card">
+          <div class="hud-card-header">
+            <div class="hud-title">🗂️ Tabela ARP (Cache &amp; Histórico)</div>
+            <span class="tag-pill tag-mac" id="badgeCacheSize">0 / 5 mapeados</span>
+          </div>
+
+          <div class="arp-lookup-banner" id="arpLookupBanner" aria-live="polite"></div>
+
+          <div class="arp-table-wrap">
+            <table class="arp-table" aria-label="Tabela ARP em tempo real">
+              <thead>
+                <tr>
+                  <th>IP Destino</th>
+                  <th>MAC Físico</th>
+                  <th>Status / Usos</th>
+                </tr>
+              </thead>
+              <tbody id="arpTableBody">
+                <tr>
+                  <td colspan="3" class="arp-empty">
+                    Tabela vazia.<br>
+                    Pegue uma caixa na <strong>Portaria</strong>: o sistema consultará a Tabela ARP automaticamente!
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 3. Mini-Console de Rede em Tempo Real -->
+        <div class="hud-card console-card">
+          <div class="hud-card-header">
+            <div class="hud-title">📡 Console de Pacotes (LAN)</div>
+            <span class="tag-pill tag-uc" style="font-family:var(--font-mono);">ETH / ARP</span>
+          </div>
+          <div class="packet-console" id="packetConsole" aria-live="polite"></div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- ==================== RODAPÉ ACADÊMICO ==================== -->
+    <footer class="academic-footer">
+      <div>
+        <strong>Disciplina:</strong> Tecnologia, Educação e Computação — <strong>PPGCOMP / UFPA</strong>
+      </div>
+      <div>
+        Produto Digital Educacional Aberto • Licença <strong>CC BY-SA 4.0</strong>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== MODAL 1: TELA INICIAL ==================== -->
+  <div class="overlay-backdrop" id="startModal" role="dialog" aria-modal="true" aria-labelledby="startTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="modal-badge">PPGCOMP • UFPA • Redes de Computadores</span>
+        <h2 id="startTitle">Condomínio ARP: Missão IP → MAC</h2>
+        <p class="modal-lead">
+          Você é o entregador da rede local! Na <strong>Portaria</strong> chegam <strong>10 encomendas</strong> contendo apenas o
+          <strong style="color:var(--color-ip);">Endereço IP</strong> do morador, mas as 5 portas do condomínio exibem somente o
+          <strong style="color:var(--color-mac);">Endereço MAC físico</strong>. Resolva quem é quem usando o protocolo <strong>ARP</strong> e economize ruído aproveitando sua <strong>Tabela ARP (Cache)</strong>!
+        </p>
+      </div>
+
+      <div class="controls-grid">
+        <div class="control-box">
+          <div class="control-icon" style="background:rgba(56,189,248,0.16);color:#38bdf8;">🚶</div>
+          <h3>1. Movimentar</h3>
+          <p>Use as <kbd>Setas</kbd> ou <kbd>W A S D</kbd> para caminhar entre a Portaria, o Saguão e as 5 portas.</p>
+        </div>
+        <div class="control-box">
+          <div class="control-icon" style="background:rgba(16,185,129,0.16);color:#34d399;">📦</div>
+          <h3>2. Pegar / Entregar</h3>
+          <p>Pressione <kbd>Espaço</kbd> (ou <kbd>B</kbd>) na Portaria para pegar a caixa (com consulta automática à Tabela ARP) e diante da porta para entregar.</p>
+        </div>
+        <div class="control-box">
+          <div class="control-icon" style="background:rgba(244,63,94,0.16);color:#fb7185;">📯</div>
+          <h3>3. Buzina de Broadcast</h3>
+          <p>Deu <strong>Cache Miss</strong>? Vá ao Saguão central e aperte <kbd>G</kbd> (ou <kbd>Espaço</kbd>) para disparar a buzina de <strong>ARP Request</strong>.</p>
+        </div>
+      </div>
+
+      <div class="concept-grid">
+        <div class="concept-item">
+          <h4 style="color:var(--color-broadcast);">📯 ARP Request (Broadcast FF:FF)</h4>
+          <p>A buzina gera uma onda sonora que sacode <strong>todas as 5 portas</strong>. Apenas o morador dono daquele IP responde em <strong>Unicast</strong> revelando seu MAC.</p>
+        </div>
+        <div class="concept-item">
+          <h4 style="color:var(--color-unicast);">⚡ Cache Hit (Porta Acesa Direto)</h4>
+          <p>Quando o IP já está salvo na <strong>Tabela ARP</strong>, a linha pisca em verde e a <strong>porta de destino acende no mapa</strong>: vá direto entregar sem buzinar!</p>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="btnStartGame">▶ Iniciar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: AJUDA RÁPIDA ==================== -->
+  <div class="overlay-backdrop hidden" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal-card" style="max-width:640px;">
+      <div class="modal-header">
+        <span class="modal-badge">Guia Rápido</span>
+        <h2 id="helpTitle">Como Funciona o Protocolo ARP</h2>
+      </div>
+      <div class="concept-grid">
+        <div class="concept-item">
+          <h4 style="color:var(--color-ip);">1. Pegue a Caixa na Portaria</h4>
+          <p>Aproxime-se do balcão inferior e aperte <kbd>Espaço</kbd> ou <kbd>B</kbd>. O sistema consulta imediatamente a <strong>Tabela ARP</strong>.</p>
+        </div>
+        <div class="concept-item">
+          <h4 style="color:var(--color-unicast);">2. Cache Hit = Porta Destacada</h4>
+          <p>Se o IP já estiver cadastrado, a linha na tabela pisca em verde e a porta de destino acende em verde/ciano no mapa. Vá direto sem buzinar!</p>
+        </div>
+        <div class="concept-item">
+          <h4 style="color:var(--color-broadcast);">3. Cache Miss = Buzina no Saguão</h4>
+          <p>Se o IP for desconhecido, entre no Saguão central e aperte <kbd>G</kbd> (ou <kbd>Espaço</kbd>) para disparar o <em>ARP Request</em>.</p>
+        </div>
+        <div class="concept-item">
+          <h4 style="color:var(--color-mac);">4. ARP Reply e Histórico</h4>
+          <p>Somente a porta dona do IP responde em Unicast com seu MAC e grava o registro permanentemente na Tabela ARP.</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="btnCloseHelp">Continuar Jogando</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: TELA FINAL PEDAGÓGICA ==================== -->
+  <div class="overlay-backdrop hidden" id="endModal" role="dialog" aria-modal="true" aria-labelledby="endTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="modal-badge" id="endRankBadge">Missão Concluída!</span>
+        <h2 id="endTitle">Todas as 10 Encomendas Entregues!</h2>
+        <p class="modal-lead" id="endFeedbackText"></p>
+      </div>
+
+      <!-- Pontuação de Eficiência -->
+      <div class="final-stats-grid">
+        <div class="final-stat">
+          <div class="num val-bc" id="finalBcNeeded">0</div>
+          <div class="lbl">Buzinas Necessárias</div>
+        </div>
+        <div class="final-stat">
+          <div class="num" style="color:var(--color-warn);" id="finalBcExtra">0</div>
+          <div class="lbl">Broadcasts Desnecessários</div>
+        </div>
+        <div class="final-stat">
+          <div class="num val-uc" id="finalCacheHits">0</div>
+          <div class="lbl">Buzinas Evitadas (Cache)</div>
+        </div>
+        <div class="final-stat">
+          <div class="num val-ip" id="finalScore">100%</div>
+          <div class="lbl">Eficiência Final</div>
+        </div>
+      </div>
+
+      <!-- Tabela ARP Completa Construída -->
+      <div>
+        <div style="font-size:0.82rem;font-weight:800;color:#cbd5e1;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.04em;">
+          🗂️ Tabela ARP Completa &amp; Histórico de Consultas
+        </div>
+        <div class="arp-table-wrap">
+          <table class="arp-table">
+            <thead>
+              <tr>
+                <th>IP Destino</th>
+                <th>MAC Físico</th>
+                <th>Ordem &amp; Consultas na Tabela</th>
+                <th>Localização</th>
+              </tr>
+            </thead>
+            <tbody id="finalArpBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Resumo Pedagógico Visual -->
+      <div class="concept-grid">
+        <div class="concept-item">
+          <h4 style="color:var(--color-ip);">🌐 IP vs. 🏷️ MAC (Lógico vs. Físico)</h4>
+          <p>O <strong>IP</strong> (<code>192.168.0.x</code>) identifica o destino lógico na camada de Rede; o <strong>MAC</strong> (<code>CC:33</code>) é o endereço físico real da placa de rede na porta certa.</p>
+        </div>
+        <div class="concept-item">
+          <h4 style="color:var(--color-broadcast);">📯 Broadcast vs. 🎯 Unicast</h4>
+          <p>O <strong>ARP Request</strong> usa Broadcast (<code>FF:FF</code>) e interrompe todos os nós da LAN. Já o <strong>ARP Reply</strong> e a entrega usam <strong>Unicast</strong> direto um-para-um.</p>
+        </div>
+        <div class="concept-item" style="grid-column: 1 / -1;">
+          <h4 style="color:var(--color-unicast);">⚡ Papel Essencial do Cache ARP (Tabela ARP)</h4>
+          <p>Ao memorizar os pares <strong>IP → MAC</strong> já resolvidos, a Tabela ARP transforma consultas futuras em <strong>Cache Hits instantâneos</strong>, eliminando buzinas repetidas e reduzindo o ruído na rede local.</p>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="btnPlayAgain">🔄 Jogar Novamente</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       CONDOMÍNIO ARP: MISSÃO IP → MAC
+       Motor Educacional em HTML5 Canvas 2D + Web Audio API (100% Autocontido)
+       Disciplina: Tecnologia, Educação e Computação — PPGCOMP / UFPA
+    ========================================================================= */
+    (function () {
+      'use strict';
+
+      /* -----------------------------------------------------------------------
+         1. CONSTANTES DO CENÁRIO E DADOS DE REDE
+      ----------------------------------------------------------------------- */
+      const LOGICAL_W = 900;
+      const LOGICAL_H = 620;
+
+      const IP_POOL = [
+        '192.168.0.10',
+        '192.168.0.20',
+        '192.168.0.30',
+        '192.168.0.40',
+        '192.168.0.50'
+      ];
+
+      const MAC_POOL = ['AA:11', 'BB:22', 'CC:33', 'DD:44', 'EE:55'];
+
+      // Definição geométrica das 5 portas de apartamentos no condomínio 2.5D
+      const DOOR_TEMPLATES = [
+        { id: 0, label: 'Ala Norte — Esq.',   x: 215, y: 58,  wall: 'top',   interactX: 215, interactY: 112 },
+        { id: 1, label: 'Ala Norte — Centro', x: 450, y: 58,  wall: 'top',   interactX: 450, interactY: 112 },
+        { id: 2, label: 'Ala Norte — Dir.',   x: 685, y: 58,  wall: 'top',   interactX: 685, interactY: 112 },
+        { id: 3, label: 'Ala Oeste',          x: 64,  y: 315, wall: 'left',  interactX: 122, interactY: 315 },
+        { id: 4, label: 'Ala Leste',          x: 836, y: 315, wall: 'right', interactX: 778, interactY: 315 }
+      ];
+
+      // Saguão Central (Zona do Broadcast ARP)
+      const BROADCAST_ZONE = { x: 450, y: 305, radius: 88 };
+
+      // Portaria / Balcão de Encomendas (Base Inferior)
+      const PORTARIA = {
+        x: 450,
+        y: 538,
+        width: 248,
+        height: 44,
+        interactRadius: 74,
+        pickupSpotX: 450,
+        pickupSpotY: 492
+      };
+
+      // Limites caminháveis internos do corredor
+      const BOUNDS = { minX: 98, maxX: 802, minY: 98, maxY: 545 };
+
+      /* -----------------------------------------------------------------------
+         2. MOTOR DE ÁUDIO SINTETIZADO (WEB AUDIO API — ZERO ARQUIVOS EXTERNOS)
+      ----------------------------------------------------------------------- */
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+
+        ensureContext() {
+          if (this.muted) return null;
+          try {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (AudioCtx) this.ctx = new AudioCtx();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+              this.ctx.resume();
+            }
+            return this.ctx;
+          } catch (err) {
+            return null;
+          }
+        }
+
+        toggleMute() {
+          this.muted = !this.muted;
+          return this.muted;
+        }
+
+        // Toca uma nota sintetizada com envelope suave
+        playTone(freq, duration, type = 'sine', volume = 0.14, delay = 0, slideTo = null) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime + delay;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (slideTo) {
+              osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+            }
+
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+          } catch (e) { /* Ignora falhas em ambientes sem áudio */ }
+        }
+
+        // Passos discretos ao caminhar
+        playStep() {
+          this.playTone(135 + Math.random() * 25, 0.045, 'triangle', 0.026, 0, 90);
+        }
+
+        // Som tátil de pegar caixa na portaria
+        playPickup() {
+          this.playTone(230, 0.08, 'triangle', 0.12, 0, 320);
+          this.playTone(390, 0.09, 'sine', 0.09, 0.045, 480);
+        }
+
+        // Confirmação tecnológica suave ao ocorrer CACHE HIT na Tabela ARP
+        playCacheHit() {
+          this.playTone(659.25, 0.09, 'sine', 0.12, 0.07);      // E5
+          this.playTone(987.77, 0.11, 'sine', 0.13, 0.15);      // B5
+          this.playTone(1318.51, 0.22, 'triangle', 0.12, 0.23); // E6
+        }
+
+        // Som breve de CACHE MISS (IP ausente na Tabela ARP)
+        playCacheMiss() {
+          this.playTone(330, 0.09, 'triangle', 0.09, 0.09, 290);
+          this.playTone(260, 0.12, 'triangle', 0.09, 0.18, 230);
+        }
+
+        // Som realista e marcante de BUZINA / CORNETA DUPLA ("BI-BIII") no Broadcast ARP
+        playBroadcast() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+
+            const triggerHornBlast = (startOffset, duration, peakVol) => {
+              const t0 = now + startOffset;
+              const tEnd = t0 + duration;
+
+              const osc1 = ctx.createOscillator();
+              const osc2 = ctx.createOscillator();
+              const oscSub = ctx.createOscillator();
+              const filter = ctx.createBiquadFilter();
+              const masterGain = ctx.createGain();
+
+              // Dois osciladores harmônicos levemente dissonantes (410 Hz + 515 Hz)
+              osc1.type = 'sawtooth';
+              osc1.frequency.setValueAtTime(410, t0);
+              osc1.frequency.linearRampToValueAtTime(415, t0 + 0.03);
+              osc1.frequency.linearRampToValueAtTime(408, tEnd);
+
+              osc2.type = 'triangle';
+              osc2.frequency.setValueAtTime(515, t0);
+              osc2.frequency.linearRampToValueAtTime(521, t0 + 0.03);
+              osc2.frequency.linearRampToValueAtTime(512, tEnd);
+
+              // Reforço de corpo grave da corneta
+              oscSub.type = 'sawtooth';
+              oscSub.frequency.setValueAtTime(205, t0);
+
+              const g1 = ctx.createGain();
+              const g2 = ctx.createGain();
+              const gSub = ctx.createGain();
+              g1.gain.value = 0.56;
+              g2.gain.value = 0.66;
+              gSub.gain.value = 0.22;
+
+              // Filtro passa-baixa para timbre encorpado de buzina
+              filter.type = 'lowpass';
+              filter.frequency.setValueAtTime(2250, t0);
+              filter.frequency.exponentialRampToValueAtTime(1450, tEnd);
+              filter.Q.value = 2.4;
+
+              // Envelope percussivo de buzina
+              masterGain.gain.setValueAtTime(0.0001, t0);
+              masterGain.gain.linearRampToValueAtTime(peakVol, t0 + 0.015);
+              masterGain.gain.setValueAtTime(peakVol * 0.92, tEnd - 0.035);
+              masterGain.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+
+              osc1.connect(g1);
+              osc2.connect(g2);
+              oscSub.connect(gSub);
+
+              g1.connect(filter);
+              g2.connect(filter);
+              gSub.connect(filter);
+
+              filter.connect(masterGain);
+              masterGain.connect(ctx.destination);
+
+              osc1.start(t0);
+              osc2.start(t0);
+              oscSub.start(t0);
+
+              osc1.stop(tEnd + 0.02);
+              osc2.stop(tEnd + 0.02);
+              oscSub.stop(tEnd + 0.02);
+            };
+
+            // Envelope duplo característico: "BI-" (curto) + "-BIII!" (sustentado)
+            triggerHornBlast(0.00, 0.13, 0.24);
+            triggerHornBlast(0.19, 0.38, 0.27);
+          } catch (e) { /* Silencioso se indisponível */ }
+        }
+
+        // Resposta Unicast curta e limpa da porta correta (ARP Reply)
+        playReply() {
+          this.playTone(587.33, 0.10, 'triangle', 0.14, 0);    // D5
+          this.playTone(880.00, 0.14, 'sine',     0.15, 0.09); // A5
+          this.playTone(1174.66, 0.18, 'sine',    0.11, 0.17); // D6
+        }
+
+        // Porta errada (rejeição)
+        playReject() {
+          this.playTone(195, 0.14, 'sawtooth', 0.11, 0, 145);
+          this.playTone(150, 0.19, 'sawtooth', 0.11, 0.13, 110);
+        }
+
+        // Aviso suave (Broadcast redundante ou lembrete)
+        playWarning() {
+          this.playTone(440, 0.10, 'triangle', 0.10, 0);
+          this.playTone(370, 0.14, 'triangle', 0.10, 0.11);
+        }
+
+        // Entrega concluída (arpejo especial para entrega direta por Cache Hit)
+        playDeliver(isCacheHit) {
+          if (isCacheHit) {
+            this.playTone(523.25, 0.11, 'sine', 0.13, 0.00);
+            this.playTone(659.25, 0.11, 'sine', 0.13, 0.07);
+            this.playTone(783.99, 0.12, 'sine', 0.14, 0.14);
+            this.playTone(1046.50, 0.28, 'triangle', 0.15, 0.21);
+          } else {
+            this.playTone(440.00, 0.12, 'sine', 0.13, 0.00);
+            this.playTone(554.37, 0.12, 'sine', 0.13, 0.08);
+            this.playTone(659.25, 0.24, 'triangle', 0.14, 0.16);
+          }
+        }
+
+        // Fanfarra final ao completar as 10 entregas
+        playVictory() {
+          const notes = [
+            { f: 523.25, d: 0.14, t: 0.00 },
+            { f: 659.25, d: 0.14, t: 0.12 },
+            { f: 783.99, d: 0.14, t: 0.24 },
+            { f: 1046.50, d: 0.22, t: 0.36 },
+            { f: 783.99, d: 0.12, t: 0.56 },
+            { f: 1046.50, d: 0.45, t: 0.68 }
+          ];
+          notes.forEach(n => this.playTone(n.f, n.d, 'triangle', 0.15, n.t));
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      /* -----------------------------------------------------------------------
+         3. ESTADO GLOBAL E REFERÊNCIAS DO DOM
+      ----------------------------------------------------------------------- */
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const canvasWrapper = document.getElementById('canvasWrapper');
+
+      const ui = {
+        hdrProgress: document.getElementById('hdrProgress'),
+        hdrProgressFill: document.getElementById('hdrProgressFill'),
+        badgeDeliveryCount: document.getElementById('badgeDeliveryCount'),
+        badgeCacheSize: document.getElementById('badgeCacheSize'),
+        statBroadcasts: document.getElementById('statBroadcasts'),
+        statCacheHits: document.getElementById('statCacheHits'),
+        statExtraBroadcasts: document.getElementById('statExtraBroadcasts'),
+        statEfficiency: document.getElementById('statEfficiency'),
+        barUnicast: document.getElementById('barUnicast'),
+        barBroadcast: document.getElementById('barBroadcast'),
+        arpLookupBanner: document.getElementById('arpLookupBanner'),
+        arpTableBody: document.getElementById('arpTableBody'),
+        packetConsole: document.getElementById('packetConsole'),
+        toastLayer: document.getElementById('toastLayer'),
+        startModal: document.getElementById('startModal'),
+        helpModal: document.getElementById('helpModal'),
+        endModal: document.getElementById('endModal'),
+        btnStartGame: document.getElementById('btnStartGame'),
+        btnPlayAgain: document.getElementById('btnPlayAgain'),
+        btnRestartTop: document.getElementById('btnRestartTop'),
+        btnHelp: document.getElementById('btnHelp'),
+        btnCloseHelp: document.getElementById('btnCloseHelp'),
+        btnMute: document.getElementById('btnMute'),
+        iconSoundOn: document.getElementById('iconSoundOn'),
+        iconSoundOff: document.getElementById('iconSoundOff'),
+        btnQuickAction: document.getElementById('btnQuickAction'),
+        btnQuickBroadcast: document.getElementById('btnQuickBroadcast'),
+        btnTouchAction: document.getElementById('btnTouchAction'),
+        btnTouchBroadcast: document.getElementById('btnTouchBroadcast'),
+        endRankBadge: document.getElementById('endRankBadge'),
+        endFeedbackText: document.getElementById('endFeedbackText'),
+        finalBcNeeded: document.getElementById('finalBcNeeded'),
+        finalBcExtra: document.getElementById('finalBcExtra'),
+        finalCacheHits: document.getElementById('finalCacheHits'),
+        finalScore: document.getElementById('finalScore'),
+        finalArpBody: document.getElementById('finalArpBody')
+      };
+
+      const keys = { up: false, down: false, left: false, right: false };
+
+      let game = null;
+      let lastTimestamp = 0;
+      let animFrameId = null;
+      let toastTimer = null;
+
+      /* -----------------------------------------------------------------------
+         4. UTILITÁRIOS DE SORTEIO, GEOMETRIA E UI
+      ----------------------------------------------------------------------- */
+      function shuffle(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      function dist(x1, y1, x2, y2) {
+        return Math.hypot(x2 - x1, y2 - y1);
+      }
+
+      function getLastOctet(ip) {
+        const parts = ip.split('.');
+        return '.' + parts[parts.length - 1];
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      function getCurrentClockTime() {
+        const d = new Date();
+        return d.toLocaleTimeString('pt-BR', { hour12: false });
+      }
+
+      function showToast(message, type = 'info', duration = 3200) {
+        ui.toastLayer.innerHTML = '';
+        const div = document.createElement('div');
+        div.className = `toast-pill toast-${type}`;
+        div.textContent = message;
+        ui.toastLayer.appendChild(div);
+
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          if (div.parentNode) div.remove();
+        }, duration);
+      }
+
+      function setArpLookupBanner(type, text) {
+        if (!type || !text) {
+          ui.arpLookupBanner.className = 'arp-lookup-banner';
+          ui.arpLookupBanner.textContent = '';
+          return;
+        }
+        ui.arpLookupBanner.className = 'arp-lookup-banner';
+        void ui.arpLookupBanner.offsetWidth;
+        ui.arpLookupBanner.className = `arp-lookup-banner visible arp-banner-${type}`;
+        ui.arpLookupBanner.textContent = text;
+      }
+
+      function addPacketLog(message, cssClass = 'log-info') {
+        if (!game) return;
+        game.packetSeq += 1;
+        const seq = String(game.packetSeq).padStart(2, '0');
+        const el = document.createElement('div');
+        el.className = `log-entry ${cssClass}`;
+        el.innerHTML = `<span class="log-time">[#${seq}]</span>${escapeHtml(message)}`;
+        ui.packetConsole.appendChild(el);
+        ui.packetConsole.scrollTop = ui.packetConsole.scrollHeight;
+      }
+
+      /* -----------------------------------------------------------------------
+         5. GERAÇÃO DA FILA PEDAGÓGICA (10 ENTREGAS COM >= 5 REPETIÇÕES)
+      ----------------------------------------------------------------------- */
+      function createDeliveryQueue() {
+        // Garante exatamente 5 aparições inéditas + 5 repetições intercaladas após primeira resolução
+        const order = shuffle(IP_POOL);
+        const seen = [order[0], order[1]];
+        const queue = [order[0], order[1]];
+
+        const pickRepeat = (excludeIp) => {
+          const candidates = seen.filter(ip => ip !== excludeIp);
+          const pool = candidates.length > 0 ? candidates : seen;
+          return pool[Math.floor(Math.random() * pool.length)];
+        };
+
+        // 3ª caixa: já repete um IP conhecido para exercitar Cache Hit cedo
+        queue.push(pickRepeat(queue[queue.length - 1]));
+
+        // Intercala os demais IPs inéditos com repetições dos já vistos
+        for (let i = 2; i < order.length; i++) {
+          queue.push(order[i]);
+          seen.push(order[i]);
+          queue.push(pickRepeat(order[i]));
+        }
+
+        // 10ª caixa: repetição final
+        queue.push(pickRepeat(queue[queue.length - 1]));
+        return queue;
+      }
+
+      function initGame(showStartOverlay = false) {
+        const shuffledIPs = shuffle(IP_POOL);
+        const shuffledMACs = shuffle(MAC_POOL);
+
+        const doors = DOOR_TEMPLATES.map((tpl, idx) => ({
+          ...tpl,
+          ip: shuffledIPs[idx],
+          mac: shuffledMACs[idx],
+          shakeTimer: 0,
+          openAmount: 0,
+          targetOpen: 0,
+          discardTimer: 0,
+          replyGlowTimer: 0,
+          rejectTimer: 0,
+          cacheHitActive: false,
+          speech: null
+        }));
+
+        const queue = createDeliveryQueue();
+
+        game = {
+          phase: showStartOverlay ? 'start' : 'playing',
+          time: 0,
+          packetSeq: 0,
+          doors,
+          queue,
+          deliveredCount: 0,
+          totalDeliveries: queue.length,
+
+          // Tabela ARP permanente (Cache & Histórico):
+          // Map<ip, { mac, doorLabel, order, learnedAt, lookups, deliveries, isNew, flashHit }>
+          arpTable: new Map(),
+          arpLearnCounter: 0,
+
+          stats: {
+            broadcastsTotal: 0,
+            broadcastsNeeded: 0,
+            broadcastsUnnecessary: 0,
+            cacheHits: 0,
+            avoidedBroadcasts: 0,
+            wrongDoorAttempts: 0
+          },
+
+          player: {
+            x: 450,
+            y: 448,
+            radius: 19,
+            speed: 235,
+            dirX: 0,
+            dirY: -1,
+            walkPhase: 0,
+            stepCooldown: 0,
+            carryingIp: null,
+            wasCachedAtPickup: false,
+            broadcastedForCurrent: false,
+            speech: null
+          },
+
+          broadcastWave: null,
+          replyBeam: null,
+          cacheHitPulse: null,
+          particles: [],
+          floatingTexts: []
+        };
+
+        ui.packetConsole.innerHTML = '';
+        ui.toastLayer.innerHTML = '';
+        setArpLookupBanner(null);
+
+        addPacketLog('SISTEMA -> Condomínio ARP iniciado. Novo mapeamento IP ↔ MAC sorteado.', 'log-info');
+        addPacketLog('DICA -> Vá à Portaria e aperte [Espaço] ou [B] para pegar a 1ª encomenda.', 'log-info');
+
+        updateHUD();
+
+        ui.endModal.classList.add('hidden');
+        ui.helpModal.classList.add('hidden');
+        if (showStartOverlay) {
+          ui.startModal.classList.remove('hidden');
+        } else {
+          ui.startModal.classList.add('hidden');
+          showToast('Vá até a Portaria abaixo e aperte [Espaço] para pegar a 1ª encomenda!', 'info', 3600);
+        }
+      }
+
+      /* -----------------------------------------------------------------------
+         6. ATUALIZAÇÃO DO PAINEL PEDAGÓGICO (HUD & TABELA ARP)
+      ----------------------------------------------------------------------- */
+      function computeEfficiencyScore() {
+        const { stats, deliveredCount } = game;
+        if (deliveredCount === 0 && stats.broadcastsTotal === 0) return 100;
+        const penalty = stats.broadcastsUnnecessary * 12 + stats.wrongDoorAttempts * 4;
+        let score = 100 - penalty;
+        if (deliveredCount === game.totalDeliveries) {
+          const missedSilent = Math.max(0, 5 - stats.avoidedBroadcasts);
+          score -= missedSilent * 8;
+        }
+        return Math.max(10, Math.min(100, Math.round(score)));
+      }
+
+      function updateHUD() {
+        if (!game) return;
+
+        const { deliveredCount, totalDeliveries, stats, arpTable, player } = game;
+        const pct = Math.round((deliveredCount / totalDeliveries) * 100);
+
+        ui.hdrProgress.textContent = `${deliveredCount} / ${totalDeliveries}`;
+        ui.hdrProgressFill.style.width = `${pct}%`;
+        ui.badgeDeliveryCount.textContent = `${deliveredCount} / ${totalDeliveries} entregas`;
+        ui.badgeCacheSize.textContent = `${arpTable.size} / 5 mapeados`;
+
+        ui.statBroadcasts.textContent = stats.broadcastsTotal;
+        ui.statCacheHits.textContent = stats.cacheHits;
+        ui.statExtraBroadcasts.textContent = stats.broadcastsUnnecessary;
+        ui.statEfficiency.textContent = `${computeEfficiencyScore()}%`;
+
+        const totalEvents = stats.cacheHits + stats.broadcastsTotal;
+        if (totalEvents === 0) {
+          ui.barUnicast.style.width = '50%';
+          ui.barBroadcast.style.width = '50%';
+        } else {
+          const ucPct = Math.round((stats.cacheHits / totalEvents) * 100);
+          ui.barUnicast.style.width = `${ucPct}%`;
+          ui.barBroadcast.style.width = `${100 - ucPct}%`;
+        }
+
+        renderArpTable(player.carryingIp);
+      }
+
+      function renderArpTable(activeIp) {
+        const tbody = ui.arpTableBody;
+        tbody.innerHTML = '';
+
+        if (game.arpTable.size === 0) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td colspan="3" class="arp-empty">
+              Tabela vazia.<br>
+              Pegue uma caixa na <strong>Portaria</strong>: o sistema consultará a Tabela ARP automaticamente!
+            </td>`;
+          tbody.appendChild(tr);
+          return;
+        }
+
+        const entries = Array.from(game.arpTable.entries()).sort((a, b) => a[1].order - b[1].order);
+
+        entries.forEach(([ip, info]) => {
+          const tr = document.createElement('tr');
+          const isTarget = Boolean(activeIp && activeIp === ip);
+
+          if (info.isNew) {
+            tr.classList.add('arp-row-new');
+            info.isNew = false;
+          }
+          if (isTarget) {
+            tr.classList.add('arp-row-active');
+          }
+          if (info.flashHit) {
+            tr.classList.add('arp-row-hit-blink');
+            info.flashHit = false;
+          }
+
+          const deliveryLabel = info.deliveries === 1 ? '1 entrega' : `${info.deliveries} entregas`;
+          const statusBadge = isTarget
+            ? `<span class="status-badge status-target">⚡ Alvo Ativo • Consultas: ${info.lookups}x</span>`
+            : `<span class="status-badge status-cached">✓ Aprendido #${info.order} • ${deliveryLabel}</span>`;
+
+          const metaSub = `<span class="arp-meta-line">Consultas: ${info.lookups}x • ${info.learnedAt}</span>`;
+
+          tr.innerHTML = `
+            <td class="mono-ip">${ip}</td>
+            <td><span class="mono-mac">${info.mac}</span></td>
+            <td>${statusBadge}${metaSub}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      /* -----------------------------------------------------------------------
+         7. DETECÇÃO DE ZONAS E AÇÕES DO JOGADOR (PORTARIA, SAGUÃO E PORTAS)
+      ----------------------------------------------------------------------- */
+      function isPlayerNearPortaria() {
+        return dist(game.player.x, game.player.y, PORTARIA.pickupSpotX, PORTARIA.pickupSpotY) <= PORTARIA.interactRadius;
+      }
+
+      function isPlayerInBroadcastZone() {
+        return dist(game.player.x, game.player.y, BROADCAST_ZONE.x, BROADCAST_ZONE.y) <= BROADCAST_ZONE.radius;
+      }
+
+      function getNearestDoor(maxDist = 66) {
+        let best = null;
+        let bestDist = maxDist;
+        for (const door of game.doors) {
+          const d = dist(game.player.x, game.player.y, door.interactX, door.interactY);
+          if (d < bestDist) {
+            bestDist = d;
+            best = door;
+          }
+        }
+        return best;
+      }
+
+      // Ação principal (Espaço ou B): pegar na Portaria, buzinar no Saguão ou entregar em uma Porta
+      function handlePrimaryAction() {
+        if (!game || game.phase !== 'playing') return;
+        const p = game.player;
+
+        // 1. Sem caixa nas mãos → pegar próxima encomenda na Portaria
+        if (!p.carryingIp) {
+          if (isPlayerNearPortaria() && game.queue.length > 0) {
+            pickupNextParcel();
+          } else {
+            sound.playWarning();
+            showToast('Aproxime-se do balcão da Portaria (embaixo) para pegar a próxima caixa!', 'info', 2400);
+          }
+          return;
+        }
+
+        // 2. Com caixa no Saguão Central → aciona Broadcast ARP (Buzina)
+        if (isPlayerInBroadcastZone()) {
+          triggerBroadcast();
+          return;
+        }
+
+        // 3. Com caixa diante de uma das 5 portas → tenta entregar
+        const nearDoor = getNearestDoor();
+        if (nearDoor) {
+          attemptDelivery(nearDoor);
+          return;
+        }
+
+        // 4. Fora de área interativa → orienta o aluno conforme o estado do Cache
+        sound.playWarning();
+        const cached = game.arpTable.get(p.carryingIp);
+        if (cached) {
+          showToast(`IP já está na Tabela ARP! Caminhe até a porta acesa MAC ${cached.mac} e aperte [Espaço].`, 'info', 2800);
+        } else {
+          showToast('Caminhe até o Saguão Central (círculo vermelho) e aperte [G] para buzinar o Broadcast!', 'info', 2800);
+        }
+      }
+
+      // Retirada da encomenda + Consulta Automática à Tabela ARP (Cache Miss vs. Cache Hit)
+      function pickupNextParcel() {
+        if (game.queue.length === 0) return;
+        const p = game.player;
+        const nextIp = game.queue.shift();
+
+        // Limpa qualquer destaque de Cache Hit anterior antes da nova consulta
+        game.doors.forEach(d => { d.cacheHitActive = false; });
+        game.cacheHitPulse = null;
+
+        p.carryingIp = nextIp;
+        p.broadcastedForCurrent = false;
+
+        const cachedEntry = game.arpTable.get(nextIp);
+        p.wasCachedAtPickup = Boolean(cachedEntry);
+
+        sound.playPickup();
+        spawnBurst(PORTARIA.pickupSpotX, PORTARIA.pickupSpotY, cachedEntry ? '#34d399' : '#38bdf8', 14);
+
+        if (cachedEntry) {
+          // CASO B — CACHE HIT IMEDIATO NA TABELA ARP
+          cachedEntry.lookups += 1;
+          cachedEntry.flashHit = true;
+          game.stats.cacheHits += 1;
+
+          // Acende imediatamente a porta de destino no Canvas e dispara pulso luminoso (~0,82s)
+          const targetDoor = game.doors.find(d => d.ip === nextIp);
+          if (targetDoor) {
+            targetDoor.cacheHitActive = true;
+            game.cacheHitPulse = {
+              fromX: p.x,
+              fromY: p.y,
+              toX: targetDoor.x,
+              toY: targetDoor.y,
+              elapsed: 0,
+              duration: 0.82,
+              mac: cachedEntry.mac
+            };
+            spawnBurst(targetDoor.x, targetDoor.y, '#22d3ee', 16);
+          }
+
+          sound.playCacheHit();
+          setArpLookupBanner(
+            'hit',
+            `⚡ CACHE HIT! ${nextIp} → MAC ${cachedEntry.mac} (Consultas: ${cachedEntry.lookups}x — Ir direto!)`
+          );
+
+          addPacketLog(
+            `ARP_CACHE_HIT: IP ${nextIp} já conhecido -> MAC ${cachedEntry.mac} (Sem Broadcast!)`,
+            'log-hit'
+          );
+          showToast(
+            `⚡ CACHE HIT! Tabela ARP: ${nextIp} → MAC ${cachedEntry.mac}. Porta acesa — vá direto sem buzinar!`,
+            'success',
+            4000
+          );
+          addFloatingText(p.x, p.y - 46, `⚡ CACHE HIT → ${cachedEntry.mac}`, '#22d3ee');
+        } else {
+          // CASO A — CACHE MISS (IP AINDA NÃO ESTÁ NA TABELA ARP)
+          sound.playCacheMiss();
+          setArpLookupBanner(
+            'miss',
+            `⚠️ IP ${nextIp} não encontrado na Tabela ARP (CACHE MISS). Vá ao Saguão!`
+          );
+
+          addPacketLog(
+            `ARP_CACHE_MISS -> ${nextIp} desconhecido. Necessário Broadcast.`,
+            'log-warn'
+          );
+          showToast(
+            `CACHE MISS: ${nextIp} não está na Tabela ARP! Vá ao Saguão e aperte [G] para buzinar.`,
+            'warn',
+            3800
+          );
+        }
+
+        updateHUD();
+      }
+
+      // Emissão de ARP Request (Broadcast FF:FF com Buzina) no Saguão Central
+      function triggerBroadcast() {
+        if (!game || game.phase !== 'playing') return;
+        const p = game.player;
+
+        if (!p.carryingIp) {
+          sound.playWarning();
+          showToast('Pegue uma encomenda na Portaria primeiro para saber qual IP procurar!', 'warn', 2600);
+          return;
+        }
+
+        if (!isPlayerInBroadcastZone()) {
+          sound.playWarning();
+          showToast('Caminhe até o Saguão Central (Zona de Broadcast) para disparar a buzina!', 'warn', 2800);
+          return;
+        }
+
+        if (game.broadcastWave || game.replyBeam) return;
+
+        const targetIp = p.carryingIp;
+        const cachedEntry = game.arpTable.get(targetIp);
+        const alreadyKnown = Boolean(cachedEntry);
+
+        game.stats.broadcastsTotal += 1;
+        p.broadcastedForCurrent = true;
+
+        if (alreadyKnown) {
+          game.stats.broadcastsUnnecessary += 1;
+          showToast(
+            `Broadcast desnecessário! Esse IP já está na sua Tabela ARP → MAC ${cachedEntry.mac}`,
+            'warn',
+            4500
+          );
+          setArpLookupBanner(
+            'miss',
+            `⚠️ Broadcast desnecessário! ${targetIp} já estava salvo → MAC ${cachedEntry.mac}.`
+          );
+          addPacketLog(
+            `AVISO_RUÍDO -> Broadcast desnecessário! ${targetIp} já estava na Tabela ARP (MAC ${cachedEntry.mac}).`,
+            'log-warn'
+          );
+        } else {
+          game.stats.broadcastsNeeded += 1;
+        }
+
+        // Dispara som alto de buzina dupla ("BI-BIII") + onda sonora expansiva
+        sound.playBroadcast();
+        p.speech = {
+          text: `📯 QUEM TEM O IP ${targetIp}?`,
+          timer: 2.4,
+          bg: '#be123c',
+          color: '#ffffff'
+        };
+
+        addPacketLog(
+          `ARP_REQUEST [Broadcast FF:FF] -> Buzina para toda a rede: Quem tem ${targetIp}?`,
+          'log-request'
+        );
+
+        game.broadcastWave = {
+          x: p.x,
+          y: p.y,
+          radius: 18,
+          maxRadius: 560,
+          speed: 440,
+          targetIp,
+          hitDoors: new Set(),
+          replyTriggered: false,
+          wasRedundant: alreadyKnown
+        };
+
+        updateHUD();
+      }
+
+      // Disparo do ARP Reply (Unicast) apenas pela porta dona do IP procurado
+      function triggerArpReply(door, targetIp) {
+        door.targetOpen = 0.85;
+        door.replyGlowTimer = 2.6;
+        door.speech = {
+          text: `SOU EU! MEU MAC É ${door.mac}!`,
+          timer: 2.5,
+          bg: '#065f46',
+          color: '#d1fae5'
+        };
+
+        sound.playReply();
+        spawnBurst(door.x, door.y, '#34d399', 16);
+
+        game.replyBeam = {
+          fromX: door.x,
+          fromY: door.y,
+          toX: game.player.x,
+          toY: game.player.y,
+          progress: 0,
+          deliveredToPlayer: false,
+          door,
+          ip: targetIp,
+          mac: door.mac
+        };
+      }
+
+      // Gravação automática do par IP -> MAC na Tabela ARP quando o ARP Reply chega ao entregador
+      function completeArpResolution(door, ip, mac) {
+        const existed = game.arpTable.has(ip);
+        if (!existed) {
+          game.arpLearnCounter += 1;
+          game.arpTable.set(ip, {
+            mac,
+            doorLabel: door.label,
+            order: game.arpLearnCounter,
+            learnedAt: getCurrentClockTime(),
+            lookups: 1,
+            deliveries: 0,
+            isNew: true,
+            flashHit: false
+          });
+        }
+
+        setArpLookupBanner(
+          'learned',
+          `✓ ARP Reply recebido: ${ip} → MAC ${mac} salvo na Tabela ARP!`
+        );
+
+        addPacketLog(
+          `ARP_REPLY [Unicast ${mac}] -> ${ip} respondeu: MAC ${mac} (Salvo na Tabela ARP)`,
+          'log-reply'
+        );
+
+        spawnBurst(game.player.x, game.player.y, '#34d399', 14);
+        addFloatingText(game.player.x, game.player.y - 42, `+ Tabela ARP: ${mac}`, '#34d399');
+
+        if (!existed) {
+          showToast(
+            `ARP Reply recebido! ${ip} → MAC ${mac} salvo na Tabela ARP. Vá entregar na porta ${mac}!`,
+            'success',
+            3600
+          );
+        }
+
+        updateHUD();
+      }
+
+      // Tentativa de entrega diante de uma porta
+      function attemptDelivery(door) {
+        const p = game.player;
+        const targetIp = p.carryingIp;
+
+        if (door.ip !== targetIp) {
+          // PORTA ERRADA — Morador recusa a entrega
+          game.stats.wrongDoorAttempts += 1;
+          door.rejectTimer = 0.7;
+          door.shakeTimer = 0.45;
+          door.speech = {
+            text: `Não sou o ${getLastOctet(targetIp)}!`,
+            timer: 1.9,
+            bg: '#9f1239',
+            color: '#ffe4e6'
+          };
+
+          sound.playReject();
+          spawnBurst(door.x, door.y, '#fb7185', 10);
+          addPacketLog(
+            `REJEITADO [MAC ${door.mac}] -> Morador recusou pacote para ${targetIp} ("Não sou o ${getLastOctet(targetIp)}!").`,
+            'log-reject'
+          );
+
+          if (game.arpTable.has(targetIp)) {
+            const mac = game.arpTable.get(targetIp).mac;
+            showToast(`Porta errada! Consulte a Tabela ARP: ${targetIp} pertence ao MAC ${mac}.`, 'error', 3200);
+          } else {
+            showToast(`Esta porta só mostra o MAC (${door.mac})! Vá ao Saguão e aperte [G] para buzinar o Broadcast.`, 'error', 3300);
+          }
+          updateHUD();
+          return;
+        }
+
+        // ENTREGA BEM-SUCEDIDA NA PORTA CORRETA
+        const isSilentCacheDelivery = p.wasCachedAtPickup && !p.broadcastedForCurrent;
+
+        if (!game.arpTable.has(targetIp)) {
+          game.arpLearnCounter += 1;
+          game.arpTable.set(targetIp, {
+            mac: door.mac,
+            doorLabel: door.label,
+            order: game.arpLearnCounter,
+            learnedAt: getCurrentClockTime(),
+            lookups: 1,
+            deliveries: 0,
+            isNew: true,
+            flashHit: false
+          });
+        }
+
+        const entry = game.arpTable.get(targetIp);
+        entry.deliveries += 1;
+
+        if (isSilentCacheDelivery) {
+          game.stats.avoidedBroadcasts += 1;
+          addPacketLog(
+            `ARP_CACHE_HIT -> Consulta à Tabela ARP: ${targetIp} -> ${door.mac} (Entrega direta Unicast)`,
+            'log-hit'
+          );
+          showToast(`⚡ Entrega Unicast Silenciosa concluída em ${door.mac} sem buzinar!`, 'success', 3200);
+          addFloatingText(door.interactX, door.interactY - 26, '⚡ CACHE HIT! UNICAST SILENCIOSO', '#34d399');
+        } else {
+          addPacketLog(
+            `ENTREGA_UNICAST [Resolvido] -> Encomenda entregue em MAC ${door.mac} (${targetIp})`,
+            'log-reply'
+          );
+          showToast(`✓ Entrega concluída na porta ${door.mac}!`, 'success', 2400);
+          addFloatingText(door.interactX, door.interactY - 26, `✓ ENTREGUE (${door.mac})`, '#38bdf8');
+        }
+
+        setArpLookupBanner(null);
+
+        door.targetOpen = 1;
+        door.replyGlowTimer = 1.4;
+        door.speech = {
+          text: isSilentCacheDelivery ? '⚡ Obrigado! Entrega silenciosa!' : '📦 Obrigado! Recebido!',
+          timer: 1.8,
+          bg: '#065f46',
+          color: '#d1fae5'
+        };
+
+        sound.playDeliver(isSilentCacheDelivery);
+        spawnBurst(door.x, door.y, isSilentCacheDelivery ? '#34d399' : '#38bdf8', 22);
+
+        // Apaga imediatamente o destaque visual de Cache Hit ao concluir a entrega
+        game.doors.forEach(d => { d.cacheHitActive = false; });
+        game.cacheHitPulse = null;
+
+        p.carryingIp = null;
+        p.wasCachedAtPickup = false;
+        p.broadcastedForCurrent = false;
+        game.deliveredCount += 1;
+
+        updateHUD();
+
+        setTimeout(() => {
+          if (door) door.targetOpen = 0;
+        }, 1100);
+
+        if (game.deliveredCount >= game.totalDeliveries) {
+          game.phase = 'ended';
+          setTimeout(() => showEndScreen(), 950);
+        }
+      }
+
+      /* -----------------------------------------------------------------------
+         8. TELA FINAL PEDAGÓGICA
+      ----------------------------------------------------------------------- */
+      function showEndScreen() {
+        sound.playVictory();
+        const { stats, doors, arpTable } = game;
+        const score = computeEfficiencyScore();
+
+        ui.finalBcNeeded.textContent = stats.broadcastsNeeded;
+        ui.finalBcExtra.textContent = stats.broadcastsUnnecessary;
+        ui.finalCacheHits.textContent = stats.avoidedBroadcasts;
+        ui.finalScore.textContent = `${score}%`;
+
+        let rankText = 'Missão Concluída!';
+        let feedback = '';
+
+        if (score >= 95 && stats.broadcastsUnnecessary === 0 && stats.avoidedBroadcasts >= 5) {
+          rankText = '🏆 Excelência em Redes — Domínio Total do ARP!';
+          feedback = `Parabéns! Você evitou buzinar ${stats.avoidedBroadcasts} vez(es) graças às consultas na Tabela ARP e disparou apenas os Broadcasts indispensáveis, mantendo a rede silenciosa e eficiente.`;
+        } else if (score >= 78) {
+          rankText = '🌟 Ótimo Desempenho — Cache ARP Bem Aproveitado!';
+          feedback = `Muito bem! Você evitou buzinar ${stats.avoidedBroadcasts} vez(es) usando o Cache ARP. Fique ainda mais atento ao destaque verde/ciano na Tabela ARP e na porta para zerar os Broadcasts extras!`;
+        } else {
+          rankText = '📡 Rede Operacional — Atenção ao Ruído de Broadcast!';
+          feedback = `Você concluiu as 10 entregas e evitou buzinar ${stats.avoidedBroadcasts} vez(es), mas gerou ${stats.broadcastsUnnecessary} Broadcast(s) desnecessário(s). Sempre que a porta acender em Cache Hit, siga direto para ela!`;
+        }
+
+        ui.endRankBadge.textContent = rankText;
+        ui.endFeedbackText.textContent = feedback;
+
+        ui.finalArpBody.innerHTML = '';
+        const sortedDoors = doors.slice().sort((a, b) => {
+          const ea = arpTable.get(a.ip);
+          const eb = arpTable.get(b.ip);
+          return (ea ? ea.order : 99) - (eb ? eb.order : 99);
+        });
+
+        sortedDoors.forEach(d => {
+          const entry = arpTable.get(d.ip);
+          const orderTxt = entry ? `Aprendido #${entry.order}` : '—';
+          const lookupsTxt = entry ? `${entry.lookups} consulta(s)` : '0';
+          const deliveriesTxt = entry ? `${entry.deliveries} entrega(s)` : '0';
+
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td class="mono-ip">${d.ip}</td>
+            <td><span class="mono-mac">${d.mac}</span></td>
+            <td style="font-size:0.78rem;color:#e2e8f0;">
+              <strong>${orderTxt}</strong> • <span style="color:#34d399;font-weight:700;">${lookupsTxt}</span> • ${deliveriesTxt}
+            </td>
+            <td style="color:#94a3b8;font-size:0.76rem;">${d.label}</td>
+          `;
+          ui.finalArpBody.appendChild(tr);
+        });
+
+        ui.endModal.classList.remove('hidden');
+      }
+
+      /* -----------------------------------------------------------------------
+         9. EFEITOS VISUAIS (PARTÍCULAS E TEXTOS FLUTUANTES)
+      ----------------------------------------------------------------------- */
+      function spawnBurst(x, y, color, count = 14) {
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+          const speed = 45 + Math.random() * 115;
+          game.particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 0.55 + Math.random() * 0.35,
+            maxLife: 0.9,
+            size: 3 + Math.random() * 4,
+            color
+          });
+        }
+      }
+
+      function addFloatingText(x, y, text, color = '#ffffff') {
+        game.floatingTexts.push({
+          x,
+          y,
+          text,
+          color,
+          life: 1.5,
+          maxLife: 1.5
+        });
+      }
+
+      function updateParticlesAndTexts(dt) {
+        for (let i = game.particles.length - 1; i >= 0; i--) {
+          const pt = game.particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vx *= 0.93;
+          pt.vy *= 0.93;
+          pt.life -= dt;
+          if (pt.life <= 0) game.particles.splice(i, 1);
+        }
+
+        for (let i = game.floatingTexts.length - 1; i >= 0; i--) {
+          const ft = game.floatingTexts[i];
+          ft.y -= 28 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) game.floatingTexts.splice(i, 1);
+        }
+      }
+
+      /* -----------------------------------------------------------------------
+         10. LOOP DE ATUALIZAÇÃO (FÍSICA, ANIMAÇÕES E EVENTOS ARP)
+      ----------------------------------------------------------------------- */
+      function update(dt) {
+        if (!game) return;
+        game.time += dt;
+
+        updateParticlesAndTexts(dt);
+
+        if (game.phase !== 'playing') return;
+
+        const p = game.player;
+
+        // 1. Movimentação do Entregador (Setas / WASD / D-Pad)
+        let mx = 0;
+        let my = 0;
+        if (keys.left) mx -= 1;
+        if (keys.right) mx += 1;
+        if (keys.up) my -= 1;
+        if (keys.down) my += 1;
+
+        if (mx !== 0 || my !== 0) {
+          const len = Math.hypot(mx, my);
+          mx /= len;
+          my /= len;
+
+          p.dirX = mx;
+          p.dirY = my;
+          p.walkPhase += dt * 13;
+
+          const nextX = p.x + mx * p.speed * dt;
+          const nextY = p.y + my * p.speed * dt;
+
+          if (!collidesWithMap(nextX, p.y, p.radius)) p.x = nextX;
+          if (!collidesWithMap(p.x, nextY, p.radius)) p.y = nextY;
+
+          p.stepCooldown -= dt;
+          if (p.stepCooldown <= 0) {
+            sound.playStep();
+            p.stepCooldown = 0.27;
+          }
+        } else {
+          p.walkPhase = 0;
+        }
+
+        if (p.speech) {
+          p.speech.timer -= dt;
+          if (p.speech.timer <= 0) p.speech = null;
+        }
+
+        // 2. Atualização das 5 portas
+        for (const door of game.doors) {
+          if (door.shakeTimer > 0) door.shakeTimer = Math.max(0, door.shakeTimer - dt);
+          if (door.discardTimer > 0) door.discardTimer = Math.max(0, door.discardTimer - dt);
+          if (door.replyGlowTimer > 0) door.replyGlowTimer = Math.max(0, door.replyGlowTimer - dt);
+          if (door.rejectTimer > 0) door.rejectTimer = Math.max(0, door.rejectTimer - dt);
+
+          door.openAmount += (door.targetOpen - door.openAmount) * Math.min(1, dt * 8);
+
+          if (door.speech) {
+            door.speech.timer -= dt;
+            if (door.speech.timer <= 0) door.speech = null;
+          }
+        }
+
+        // 3. Onda Sonora do ARP Request (Broadcast FF:FF)
+        if (game.broadcastWave) {
+          const bw = game.broadcastWave;
+          bw.radius += bw.speed * dt;
+
+          for (const door of game.doors) {
+            if (!bw.hitDoors.has(door.id)) {
+              const dToDoor = dist(bw.x, bw.y, door.x, door.y);
+              if (bw.radius >= dToDoor) {
+                bw.hitDoors.add(door.id);
+                door.shakeTimer = 0.42;
+
+                if (door.ip !== bw.targetIp) {
+                  // 4 portas descartam silenciosamente
+                  door.discardTimer = 1.8;
+                } else {
+                  // Apenas a porta dona do IP responde em Unicast
+                  bw.replyTriggered = true;
+                  triggerArpReply(door, bw.targetIp);
+                }
+              }
+            }
+          }
+
+          if (bw.radius >= bw.maxRadius) {
+            game.broadcastWave = null;
+          }
+        }
+
+        // 4. Feixe Direcionado do ARP Reply (Unicast)
+        if (game.replyBeam) {
+          const rb = game.replyBeam;
+          rb.progress += dt * 1.65;
+          rb.toX = p.x;
+          rb.toY = p.y;
+
+          if (rb.progress >= 1 && !rb.deliveredToPlayer) {
+            rb.deliveredToPlayer = true;
+            completeArpResolution(rb.door, rb.ip, rb.mac);
+          }
+
+          if (rb.progress >= 1.45) {
+            rb.door.targetOpen = 0;
+            game.replyBeam = null;
+          }
+        }
+
+        // 5. Pulso visual breve (~0,8s) de resolução instantânea por Cache Hit
+        if (game.cacheHitPulse) {
+          game.cacheHitPulse.fromX = p.x;
+          game.cacheHitPulse.fromY = p.y;
+          game.cacheHitPulse.elapsed += dt;
+          if (game.cacheHitPulse.elapsed >= game.cacheHitPulse.duration) {
+            game.cacheHitPulse = null;
+          }
+        }
+      }
+
+      function collidesWithMap(x, y, r) {
+        if (x - r < BOUNDS.minX || x + r > BOUNDS.maxX || y - r < BOUNDS.minY || y + r > BOUNDS.maxY) {
+          return true;
+        }
+        const deskLeft = PORTARIA.x - PORTARIA.width / 2 - 4;
+        const deskRight = PORTARIA.x + PORTARIA.width / 2 + 4;
+        const deskTop = PORTARIA.y - PORTARIA.height / 2;
+        const deskBottom = PORTARIA.y + PORTARIA.height / 2 + 12;
+
+        if (x + r > deskLeft && x - r < deskRight && y + r > deskTop && y - r < deskBottom) {
+          return true;
+        }
+        return false;
+      }
+
+      /* -----------------------------------------------------------------------
+         11. RENDERIZAÇÃO 2.5D EM CANVAS
+      ----------------------------------------------------------------------- */
+      function resizeCanvas() {
+        const rect = canvasWrapper.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      }
+
+      function draw() {
+        if (!game) return;
+
+        const scaleX = canvas.width / LOGICAL_W;
+        const scaleY = canvas.height / LOGICAL_H;
+
+        ctx.save();
+        ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+
+        drawFloorAndWalls();
+        drawBroadcastZone();
+        drawPortaria();
+        drawCornerPlants();
+
+        for (const door of game.doors) {
+          drawDoor(door);
+        }
+
+        if (game.broadcastWave) {
+          drawBroadcastWave(game.broadcastWave);
+        }
+
+        if (game.replyBeam) {
+          drawReplyBeam(game.replyBeam);
+        }
+
+        if (game.cacheHitPulse) {
+          drawCacheHitPulse(game.cacheHitPulse);
+        }
+
+        drawPlayer(game.player);
+        drawParticlesAndTexts();
+        drawCacheHitDoorBadges();
+        drawAllSpeechBubbles();
+        drawContextualPrompt();
+
+        ctx.restore();
+      }
+
+      function drawFloorAndWalls() {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+        const floorGrad = ctx.createRadialGradient(450, 310, 60, 450, 310, 520);
+        floorGrad.addColorStop(0, '#f1f5f9');
+        floorGrad.addColorStop(0.65, '#e2e8f0');
+        floorGrad.addColorStop(1, '#cbd5e1');
+
+        roundRectPath(ctx, 44, 44, LOGICAL_W - 88, LOGICAL_H - 88, 18);
+        ctx.fillStyle = floorGrad;
+        ctx.fill();
+
+        ctx.save();
+        roundRectPath(ctx, 44, 44, LOGICAL_W - 88, LOGICAL_H - 88, 18);
+        ctx.clip();
+
+        // Grade arquitetônica sutil
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.13)';
+        ctx.lineWidth = 1;
+        for (let x = 60; x < LOGICAL_W - 44; x += 48) {
+          ctx.beginPath();
+          ctx.moveTo(x, 44);
+          ctx.lineTo(x, LOGICAL_H - 44);
+          ctx.stroke();
+        }
+        for (let y = 60; y < LOGICAL_H - 44; y += 48) {
+          ctx.beginPath();
+          ctx.moveTo(44, y);
+          ctx.lineTo(LOGICAL_W - 44, y);
+          ctx.stroke();
+        }
+
+        // Corredores ligando Portaria -> Saguão -> Portas
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.18)';
+        roundRectPath(ctx, 412, 95, 76, 420, 14);
+        ctx.fill();
+        roundRectPath(ctx, 108, 278, 684, 72, 14);
+        ctx.fill();
+        roundRectPath(ctx, 180, 96, 540, 52, 14);
+        ctx.fill();
+
+        // Sombra interna 2.5D
+        const topShadow = ctx.createLinearGradient(0, 44, 0, 86);
+        topShadow.addColorStop(0, 'rgba(15, 23, 42, 0.25)');
+        topShadow.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        ctx.fillStyle = topShadow;
+        ctx.fillRect(44, 44, LOGICAL_W - 88, 42);
+
+        ctx.restore();
+
+        // Paredes externas 2.5D
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 18;
+        roundRectPath(ctx, 44, 44, LOGICAL_W - 88, LOGICAL_H - 88, 18);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 3;
+        roundRectPath(ctx, 53, 53, LOGICAL_W - 106, LOGICAL_H - 106, 12);
+        ctx.stroke();
+
+        // Placa discreta da sub-rede LAN
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+        roundRectPath(ctx, 64, 528, 184, 28, 8);
+        ctx.fill();
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '700 11px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('LAN LOCAL: 192.168.0.0/24', 76, 542);
+      }
+
+      function drawBroadcastZone() {
+        const { x, y, radius } = BROADCAST_ZONE;
+        const p = game.player;
+        const playerInside = isPlayerInBroadcastZone();
+        const needsBroadcast = Boolean(p.carryingIp && !game.arpTable.has(p.carryingIp));
+
+        ctx.save();
+
+        // Anel pulsante quando há Cache Miss pendente
+        if (needsBroadcast && !game.broadcastWave) {
+          const pulse = (Math.sin(game.time * 4.5) + 1) * 0.5;
+          ctx.beginPath();
+          ctx.arc(x, y, radius + 6 + pulse * 10, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(244, 63, 94, ${0.46 - pulse * 0.3})`;
+          ctx.lineWidth = 4;
+          ctx.stroke();
+        }
+
+        // Medalhão circular do saguão
+        const grad = ctx.createRadialGradient(x, y, 12, x, y, radius);
+        if (playerInside) {
+          grad.addColorStop(0, 'rgba(251, 113, 133, 0.30)');
+          grad.addColorStop(1, 'rgba(244, 63, 94, 0.14)');
+        } else {
+          grad.addColorStop(0, 'rgba(244, 63, 94, 0.16)');
+          grad.addColorStop(1, 'rgba(148, 163, 184, 0.12)');
+        }
+
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.setLineDash([10, 6]);
+        ctx.strokeStyle = playerInside ? '#e11d48' : 'rgba(225, 29, 72, 0.55)';
+        ctx.lineWidth = playerInside ? 3.5 : 2.5;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.beginPath();
+        ctx.arc(x, y, radius - 14, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(225, 29, 72, 0.22)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Ícone de Megafone / Buzina pintado no piso
+        ctx.save();
+        ctx.translate(x, y - 6);
+        ctx.fillStyle = playerInside ? 'rgba(225, 29, 72, 0.75)' : 'rgba(190, 18, 60, 0.44)';
+        ctx.strokeStyle = playerInside ? '#9f1239' : 'rgba(159, 18, 57, 0.55)';
+        ctx.lineWidth = 2;
+
+        ctx.beginPath();
+        ctx.moveTo(-18, -6);
+        ctx.lineTo(14, -18);
+        ctx.lineTo(14, 14);
+        ctx.lineTo(-18, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(-12, 4);
+        ctx.lineTo(-8, 17);
+        ctx.lineTo(-2, 16);
+        ctx.lineTo(-5, 5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(17, -2, 8, -0.7, 0.7);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(17, -2, 14, -0.7, 0.7);
+        ctx.stroke();
+        ctx.restore();
+
+        // Legenda do Saguão no piso
+        ctx.fillStyle = '#881337';
+        ctx.font = '800 9.6px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('SAGUÃO — ZONA DE BROADCAST ARP', x, y + 48);
+        ctx.fillStyle = 'rgba(136, 19, 55, 0.8)';
+        ctx.font = '700 9.2px ui-monospace, monospace';
+        ctx.fillText('BUZINA • DESTINO: FF:FF', x, y + 61);
+
+        ctx.restore();
+      }
+
+      function drawPortaria() {
+        const { x, y, width, height } = PORTARIA;
+        const left = x - width / 2;
+        const top = y - height / 2;
+        const near = isPlayerNearPortaria() && !game.player.carryingIp && game.queue.length > 0;
+
+        ctx.save();
+
+        // Tapete de retirada diante da portaria
+        roundRectPath(ctx, left + 22, top - 34, width - 44, 34, 10);
+        ctx.fillStyle = near ? 'rgba(14, 165, 233, 0.25)' : 'rgba(15, 23, 42, 0.08)';
+        ctx.fill();
+        if (near) {
+          ctx.strokeStyle = '#0284c7';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        // Sombra 2.5D do balcão
+        roundRectPath(ctx, left + 5, top + 7, width, height, 10);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+        ctx.fill();
+
+        // Corpo do balcão
+        const deskGrad = ctx.createLinearGradient(left, top, left, top + height);
+        deskGrad.addColorStop(0, '#475569');
+        deskGrad.addColorStop(0.22, '#334155');
+        deskGrad.addColorStop(1, '#1e293b');
+        roundRectPath(ctx, left, top, width, height, 10);
+        ctx.fillStyle = deskGrad;
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Placa frontal da Portaria
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '800 10.5px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('PORTARIA • BALCÃO DE ENCOMENDAS', x, top + height - 11);
+
+        // Fila de caixas aguardando retirada
+        const remaining = game.queue.length;
+        const visibleBoxes = Math.min(remaining, 6);
+
+        for (let i = 1; i < visibleBoxes; i++) {
+          const bx = left + 26 + (i - 1) * 20;
+          const by = top + 12;
+          drawMiniParcel(bx, by, 16, 13, false);
+        }
+
+        // Caixa atual em destaque no balcão exibindo APENAS o IP de destino
+        if (remaining > 0) {
+          const nextIp = game.queue[0];
+          const bounce = !game.player.carryingIp ? Math.sin(game.time * 5) * 2.5 : 0;
+          drawMiniParcel(x + 26, top + 8 + bounce, 28, 22, true);
+
+          // Etiqueta com o IP da próxima caixa
+          const tagX = x + 26;
+          const tagY = top - 16 + bounce;
+          const cachedNext = game.arpTable.has(nextIp);
+
+          roundRectPath(ctx, tagX - 58, tagY - 11, 116, 21, 999);
+          ctx.fillStyle = cachedNext ? '#064e3b' : '#0c4a6e';
+          ctx.fill();
+          ctx.strokeStyle = cachedNext ? '#34d399' : '#38bdf8';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '800 10.5px ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(nextIp, tagX, tagY - 0.5);
+
+          // Contador de fila à direita do balcão
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '700 10px ui-monospace, monospace';
+          ctx.textAlign = 'right';
+          ctx.fillText(`Fila: ${remaining}`, left + width - 12, top + 13);
+        } else {
+          ctx.fillStyle = '#34d399';
+          ctx.font = '800 10.5px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('✓ Todas retiradas!', x, top + 13);
+        }
+
+        ctx.restore();
+      }
+
+      function drawMiniParcel(cx, cy, w, h, highlight) {
+        ctx.save();
+        ctx.translate(cx - w / 2, cy - h / 2);
+        roundRectPath(ctx, 0, 0, w, h, 3);
+        ctx.fillStyle = highlight ? '#d97706' : '#b45309';
+        ctx.fill();
+        ctx.strokeStyle = highlight ? '#fef3c7' : '#78350f';
+        ctx.lineWidth = highlight ? 1.8 : 1.2;
+        ctx.stroke();
+
+        // Fita adesiva da caixa
+        ctx.fillStyle = '#fde68a';
+        ctx.fillRect(w * 0.42, 0, w * 0.16, h);
+        ctx.restore();
+      }
+
+      function drawCornerPlants() {
+        const spots = [
+          { x: 86, y: 88 },
+          { x: 814, y: 88 },
+          { x: 86, y: 500 },
+          { x: 814, y: 500 }
+        ];
+        spots.forEach(s => {
+          ctx.save();
+          ctx.translate(s.x, s.y);
+          ctx.beginPath();
+          ctx.arc(0, 0, 15, 0, Math.PI * 2);
+          ctx.fillStyle = '#9a3412';
+          ctx.fill();
+          ctx.strokeStyle = '#7c2d12';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          const leafColors = ['#15803d', '#16a34a', '#22c55e'];
+          for (let i = 0; i < 6; i++) {
+            const ang = (Math.PI * 2 * i) / 6 + 0.3;
+            ctx.beginPath();
+            ctx.ellipse(Math.cos(ang) * 8, Math.sin(ang) * 8, 9, 5, ang, 0, Math.PI * 2);
+            ctx.fillStyle = leafColors[i % leafColors.length];
+            ctx.fill();
+          }
+          ctx.restore();
+        });
+      }
+
+      function drawDoor(door) {
+        ctx.save();
+
+        // Tremor quando atingida pelo Broadcast ou rejeição
+        let shakeX = 0;
+        let shakeY = 0;
+        if (door.shakeTimer > 0) {
+          const amp = 4.5 * (door.shakeTimer / 0.45);
+          shakeX = Math.sin(game.time * 65) * amp;
+          shakeY = Math.cos(game.time * 55) * amp;
+        }
+
+        ctx.translate(door.x + shakeX, door.y + shakeY);
+
+        const isNear = Boolean(game.player.carryingIp && dist(game.player.x, game.player.y, door.interactX, door.interactY) < 66);
+        const isVertical = door.wall === 'left' || door.wall === 'right';
+        const isCacheHitDoor = Boolean(door.cacheHitActive);
+        const cachePulse = isCacheHitDoor ? (Math.sin(game.time * 6.2) + 1) * 0.5 : 0;
+
+        // 1. Tapete de entrada diante da porta + Halo pulsante de Cache Hit no piso
+        ctx.save();
+        let matX = 0, matY = 26, matW = 58, matH = 22;
+        if (door.wall === 'left') { matX = 28; matY = 0; matW = 22; matH = 58; }
+        if (door.wall === 'right') { matX = -28; matY = 0; matW = 22; matH = 58; }
+
+        if (isCacheHitDoor) {
+          // Halo luminoso pulsante em verde/ciano no piso à frente da porta
+          const haloRadius = 38 + cachePulse * 14;
+          const haloGrad = ctx.createRadialGradient(matX, matY, 6, matX, matY, haloRadius);
+          haloGrad.addColorStop(0, `rgba(34, 211, 238, ${0.44 + cachePulse * 0.16})`);
+          haloGrad.addColorStop(0.55, `rgba(52, 211, 153, ${0.24 + cachePulse * 0.12})`);
+          haloGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+          ctx.beginPath();
+          ctx.arc(matX, matY, haloRadius, 0, Math.PI * 2);
+          ctx.fillStyle = haloGrad;
+          ctx.fill();
+
+          // Anel pulsante de guia no piso
+          ctx.beginPath();
+          ctx.arc(matX, matY, 24 + cachePulse * 16, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(34, 211, 238, ${0.72 - cachePulse * 0.42})`;
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+        }
+
+        roundRectPath(ctx, matX - matW / 2, matY - matH / 2, matW, matH, 6);
+        if (isCacheHitDoor) {
+          ctx.fillStyle = `rgba(16, 185, 129, ${0.34 + cachePulse * 0.22})`;
+          ctx.strokeStyle = cachePulse > 0.5 ? '#22d3ee' : '#34d399';
+          ctx.lineWidth = 2.6;
+          ctx.shadowColor = '#22d3ee';
+          ctx.shadowBlur = 12 + cachePulse * 8;
+        } else if (door.replyGlowTimer > 0) {
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.38)';
+          ctx.strokeStyle = '#10b981';
+          ctx.lineWidth = 2.2;
+        } else if (door.rejectTimer > 0) {
+          ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+          ctx.strokeStyle = '#f43f5e';
+          ctx.lineWidth = 2.2;
+        } else if (isNear) {
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.30)';
+          ctx.strokeStyle = '#0284c7';
+          ctx.lineWidth = 2;
+        } else {
+          ctx.fillStyle = 'rgba(71, 85, 105, 0.24)';
+          ctx.strokeStyle = 'rgba(71, 85, 105, 0.4)';
+          ctx.lineWidth = 1.2;
+        }
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.restore();
+
+        // 2. Moldura e folha da porta em 2.5D
+        const frameW = isVertical ? 22 : 76;
+        const frameH = isVertical ? 76 : 22;
+
+        if (isCacheHitDoor) {
+          // Contorno luminoso pulsante em verde/ciano ao redor da moldura da porta
+          ctx.save();
+          ctx.shadowColor = '#22d3ee';
+          ctx.shadowBlur = 16 + cachePulse * 14;
+          roundRectPath(ctx, -frameW / 2 - 4, -frameH / 2 - 4, frameW + 8, frameH + 8, 8);
+          ctx.strokeStyle = `rgba(34, 211, 238, ${0.65 + cachePulse * 0.35})`;
+          ctx.lineWidth = 3.2;
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.shadowColor = '#34d399';
+          ctx.shadowBlur = 18 + cachePulse * 10;
+        } else if (door.replyGlowTimer > 0) {
+          ctx.shadowColor = '#10b981';
+          ctx.shadowBlur = 18;
+        } else if (door.rejectTimer > 0) {
+          ctx.shadowColor = '#f43f5e';
+          ctx.shadowBlur = 16;
+        }
+
+        roundRectPath(ctx, -frameW / 2, -frameH / 2, frameW, frameH, 5);
+        ctx.fillStyle = isCacheHitDoor ? '#064e3b' : '#451a03';
+        ctx.fill();
+
+        const slideOffset = door.openAmount * 22;
+        ctx.fillStyle = isCacheHitDoor
+          ? '#0d9488'
+          : (door.replyGlowTimer > 0 ? '#059669' : '#92400e');
+
+        if (isVertical) {
+          roundRectPath(ctx, -frameW / 2 + 3, -frameH / 2 + 4 - slideOffset * 0.5, frameW - 6, frameH - 8 - slideOffset * 0.5, 3);
+        } else {
+          roundRectPath(ctx, -frameW / 2 + 4 + slideOffset * 0.5, -frameH / 2 + 3, frameW - 8 - slideOffset * 0.5, frameH - 6, 3);
+        }
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Maçaneta dourada
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        if (door.wall === 'top') ctx.arc(20, 4, 3.2, 0, Math.PI * 2);
+        else if (door.wall === 'left') ctx.arc(4, 18, 3.2, 0, Math.PI * 2);
+        else ctx.arc(-4, 18, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3. PLACA EXCLUSIVA DO ENDEREÇO MAC (NUNCA EXIBE O IP!)
+        let badgeX = 0, badgeY = -24;
+        if (door.wall === 'left')  { badgeX = 36; badgeY = -44; }
+        if (door.wall === 'right') { badgeX = -36; badgeY = -44; }
+
+        const bw = 72;
+        const bh = 23;
+        if (isCacheHitDoor) {
+          ctx.shadowColor = '#22d3ee';
+          ctx.shadowBlur = 10 + cachePulse * 8;
+        }
+        roundRectPath(ctx, badgeX - bw / 2, badgeY - bh / 2, bw, bh, 7);
+        ctx.fillStyle = isCacheHitDoor ? '#064e3b' : '#1e293b';
+        ctx.fill();
+        ctx.strokeStyle = isCacheHitDoor
+          ? (cachePulse > 0.5 ? '#22d3ee' : '#34d399')
+          : (door.replyGlowTimer > 0 ? '#34d399' : '#fbbf24');
+        ctx.lineWidth = isCacheHitDoor ? 2.4 : 2;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = isCacheHitDoor ? '#ecfeff' : '#fef3c7';
+        ctx.font = '800 12px ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(door.mac, badgeX, badgeY + 0.5);
+
+        if (!(isCacheHitDoor && door.wall === 'top')) {
+          ctx.fillStyle = isCacheHitDoor ? '#67e8f9' : '#94a3b8';
+          ctx.font = '700 8.5px system-ui, sans-serif';
+          ctx.fillText('MAC', badgeX, badgeY - 17);
+        }
+
+        // 4. Ícone de descarte (✕) nas 4 portas que silenciam o Broadcast
+        if (door.discardTimer > 0) {
+          const alpha = Math.min(1, door.discardTimer * 1.2);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          const dx = door.wall === 'left' ? 32 : (door.wall === 'right' ? -32 : 0);
+          const dy = door.wall === 'top' ? 30 : 0;
+
+          ctx.beginPath();
+          ctx.arc(dx, dy, 13, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(30, 41, 59, 0.88)';
+          ctx.fill();
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '800 13px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('✕', dx, dy + 0.5);
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      function drawBroadcastWave(bw) {
+        const alpha = Math.max(0, 1 - bw.radius / bw.maxRadius);
+        ctx.save();
+
+        for (let i = 0; i < 3; i++) {
+          const r = bw.radius - i * 26;
+          if (r <= 8) continue;
+          const ringAlpha = alpha * (1 - i * 0.28);
+
+          ctx.beginPath();
+          ctx.arc(bw.x, bw.y, r, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(244, 63, 94, ${ringAlpha * 0.9})`;
+          ctx.lineWidth = i === 0 ? 5.5 : 3;
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.arc(bw.x, bw.y, bw.radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(244, 63, 94, ${alpha * 0.08})`;
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawReplyBeam(rb) {
+        const t = Math.min(1, rb.progress);
+        const curX = rb.fromX + (rb.toX - rb.fromX) * t;
+        const curY = rb.fromY + (rb.toY - rb.fromY) * t;
+        const fade = rb.progress > 1 ? Math.max(0, 1 - (rb.progress - 1) / 0.45) : 1;
+
+        ctx.save();
+        ctx.globalAlpha = fade;
+
+        ctx.beginPath();
+        ctx.moveTo(rb.fromX, rb.fromY);
+        ctx.lineTo(rb.toX, rb.toY);
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.35)';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([8, 6]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.beginPath();
+        ctx.moveTo(rb.fromX, rb.fromY);
+        ctx.lineTo(curX, curY);
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 5;
+        ctx.shadowColor = '#34d399';
+        ctx.shadowBlur = 12;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        if (rb.progress <= 1.05) {
+          ctx.beginPath();
+          ctx.arc(curX, curY, 9, 0, Math.PI * 2);
+          ctx.fillStyle = '#34d399';
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+
+          roundRectPath(ctx, curX - 38, curY - 28, 76, 18, 999);
+          ctx.fillStyle = '#064e3b';
+          ctx.fill();
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          ctx.fillStyle = '#d1fae5';
+          ctx.font = '800 9.5px ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`MAC ${rb.mac}`, curX, curY - 19);
+        }
+
+        ctx.restore();
+      }
+
+      // Pulso visual breve (~0,8s): linha tracejada luminosa do entregador até a porta acesa (Cache Hit)
+      function drawCacheHitPulse(pulse) {
+        const t = Math.min(1, pulse.elapsed / pulse.duration);
+        const headRaw = Math.min(1, t / 0.58);
+        const headT = 1 - Math.pow(1 - headRaw, 3);
+        const alpha = t < 0.55 ? 1 : Math.max(0, 1 - (t - 0.55) / 0.45);
+
+        const curX = pulse.fromX + (pulse.toX - pulse.fromX) * headT;
+        const curY = pulse.fromY + (pulse.toY - pulse.fromY) * headT;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        const lineGrad = ctx.createLinearGradient(pulse.fromX, pulse.fromY, pulse.toX, pulse.toY);
+        lineGrad.addColorStop(0, '#34d399');
+        lineGrad.addColorStop(1, '#22d3ee');
+
+        // Linha tracejada luminosa simbolizando resolução instantânea sem Broadcast
+        ctx.beginPath();
+        ctx.moveTo(pulse.fromX, pulse.fromY);
+        ctx.lineTo(curX, curY);
+        ctx.strokeStyle = lineGrad;
+        ctx.lineWidth = 3.6;
+        ctx.setLineDash([10, 7]);
+        ctx.lineDashOffset = -game.time * 95;
+        ctx.shadowColor = '#22d3ee';
+        ctx.shadowBlur = 14;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (headRaw < 1) {
+          ctx.beginPath();
+          ctx.arc(curX, curY, 7, 0, Math.PI * 2);
+          ctx.fillStyle = '#22d3ee';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(curX, curY, 3.2, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+        } else {
+          // Onda curta de confirmação ao atingir a porta de destino
+          const impactT = Math.min(1, (t - 0.58) / 0.42);
+          ctx.beginPath();
+          ctx.arc(pulse.toX, pulse.toY, 16 + impactT * 36, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(34, 211, 238, ${(1 - impactT) * 0.92})`;
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+
+        ctx.shadowBlur = 0;
+        ctx.restore();
+      }
+
+      // Renderização do Boneco Entregador 2.5D + Rótulo Flutuante de Destino
+      function drawPlayer(p) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+
+        const swing = Math.sin(p.walkPhase) * 4.5;
+        const bob = Math.abs(Math.sin(p.walkPhase)) * 2.2;
+
+        // Sombra no piso
+        ctx.beginPath();
+        ctx.ellipse(0, 15, 16, 8, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+        ctx.fill();
+
+        // Pés animados
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.ellipse(-6, 12 + swing * 0.55, 5, 3.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(6, 12 - swing * 0.55, 5, 3.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Corpo com uniforme de entregador
+        ctx.save();
+        ctx.translate(0, -bob);
+
+        roundRectPath(ctx, -13, -7, 26, 20, 8);
+        ctx.fillStyle = '#0284c7';
+        ctx.fill();
+        ctx.strokeStyle = '#075985';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Faixa refletiva do colete
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(-11, 1, 22, 4);
+
+        // Braços
+        ctx.fillStyle = '#0369a1';
+        if (p.carryingIp) {
+          roundRectPath(ctx, -17, -4, 7, 13, 3);
+          ctx.fill();
+          roundRectPath(ctx, 10, -4, 7, 13, 3);
+          ctx.fill();
+        } else {
+          roundRectPath(ctx, -17, -3 - swing * 0.4, 6, 12, 3);
+          ctx.fill();
+          roundRectPath(ctx, 11, -3 + swing * 0.4, 6, 12, 3);
+          ctx.fill();
+        }
+
+        // Cabeça + Boné do entregador
+        ctx.beginPath();
+        ctx.arc(0, -14, 11, 0, Math.PI * 2);
+        ctx.fillStyle = '#fed7aa';
+        ctx.fill();
+        ctx.strokeStyle = '#c2410c';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        // Copa do boné
+        ctx.beginPath();
+        ctx.arc(0, -17, 10.5, Math.PI, Math.PI * 2);
+        ctx.fillStyle = '#0369a1';
+        ctx.fill();
+
+        // Aba do boné orientada na direção do movimento
+        const visorX = p.dirX * 5;
+        const visorY = -16 + p.dirY * 2;
+        ctx.beginPath();
+        ctx.ellipse(visorX, visorY, 9.5, 3.8, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#0c4a6e';
+        ctx.fill();
+
+        // Olhinhos discretos
+        ctx.fillStyle = '#0f172a';
+        const eyeOffX = p.dirX * 2.5;
+        const eyeOffY = p.dirY * 1.5;
+        ctx.beginPath();
+        ctx.arc(-3.2 + eyeOffX, -12.5 + eyeOffY, 1.4, 0, Math.PI * 2);
+        ctx.arc(3.2 + eyeOffX, -12.5 + eyeOffY, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Caixa carregada nas mãos
+        if (p.carryingIp) {
+          const boxX = p.dirX * 6;
+          const boxY = 5 + p.dirY * 3;
+          drawMiniParcel(boxX, boxY, 22, 17, true);
+        }
+
+        ctx.restore();
+
+        // Rótulo flutuante acima do entregador exibindo o resultado da consulta à Tabela ARP
+        if (p.carryingIp) {
+          const cached = game.arpTable.get(p.carryingIp);
+          const labelText = cached
+            ? `Tabela ARP: ${p.carryingIp} → ${cached.mac} (Ir direto!)`
+            : `Para: ${p.carryingIp} | MAC: ??? (Vá ao Saguão!)`;
+
+          ctx.font = '800 11px ui-monospace, monospace';
+          const tw = ctx.measureText(labelText).width + 20;
+          const th = 23;
+          const lx = Math.max(-p.x + tw / 2 + 12, Math.min(LOGICAL_W - p.x - tw / 2 - 12, 0));
+          const ly = -44;
+
+          ctx.shadowColor = 'rgba(2, 6, 23, 0.45)';
+          ctx.shadowBlur = 8;
+          roundRectPath(ctx, lx - tw / 2, ly - th / 2, tw, th, 999);
+          ctx.fillStyle = cached ? 'rgba(6, 78, 59, 0.96)' : 'rgba(12, 74, 110, 0.96)';
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          ctx.strokeStyle = cached ? '#22d3ee' : '#38bdf8';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          ctx.fillStyle = cached ? '#ecfeff' : '#e0f2fe';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(labelText, lx, ly + 0.5);
+        }
+
+        ctx.restore();
+      }
+
+      function drawParticlesAndTexts() {
+        for (const pt of game.particles) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (const ft of game.floatingTexts) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, ft.life / ft.maxLife * 1.3));
+          ctx.font = '900 12.5px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = 'rgba(2, 6, 23, 0.85)';
+          ctx.strokeText(ft.text, ft.x, ft.y);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.restore();
+        }
+      }
+
+      // Selo flutuante discreto acima da porta acesa em modo Cache Hit
+      function drawCacheHitDoorBadges() {
+        for (const door of game.doors) {
+          if (!door.cacheHitActive) continue;
+
+          const bob = Math.sin(game.time * 5.2) * 1.8;
+          const pulse = (Math.sin(game.time * 6.2) + 1) * 0.5;
+          const text = '⚡ CACHE HIT • ENTREGA DIRETA';
+
+          let bx = door.x;
+          let by = door.y - 46 + bob;
+          if (door.wall === 'left')  { bx = door.x + 84; by = door.y - 74 + bob; }
+          if (door.wall === 'right') { bx = door.x - 84; by = door.y - 74 + bob; }
+
+          ctx.save();
+          ctx.font = '800 9.5px system-ui, sans-serif';
+          const padX = 11;
+          const w = ctx.measureText(text).width + padX * 2;
+          const h = 19;
+
+          const clampedX = Math.max(w / 2 + 10, Math.min(LOGICAL_W - w / 2 - 10, bx));
+          const clampedY = Math.max(h / 2 + 2, Math.min(LOGICAL_H - h / 2 - 10, by));
+
+          ctx.shadowColor = 'rgba(34, 211, 238, 0.6)';
+          ctx.shadowBlur = 10 + pulse * 6;
+          roundRectPath(ctx, clampedX - w / 2, clampedY - h / 2, w, h, 999);
+          ctx.fillStyle = 'rgba(6, 78, 59, 0.96)';
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          ctx.strokeStyle = pulse > 0.5 ? '#22d3ee' : '#34d399';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          ctx.fillStyle = '#ecfeff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(text, clampedX, clampedY + 0.5);
+          ctx.restore();
+        }
+      }
+
+      function drawAllSpeechBubbles() {
+        for (const door of game.doors) {
+          if (!door.speech) continue;
+          let bx = door.x;
+          let by = door.y + 42;
+          if (door.wall === 'left')  { bx = door.x + 112; by = door.y - 36; }
+          if (door.wall === 'right') { bx = door.x - 112; by = door.y - 36; }
+          drawSpeechBubble(bx, by, door.speech.text, door.speech.bg, door.speech.color);
+        }
+
+        if (game.player.speech) {
+          const p = game.player;
+          drawSpeechBubble(p.x, p.y - 82, p.speech.text, p.speech.bg, p.speech.color);
+        }
+      }
+
+      function drawSpeechBubble(cx, cy, text, bg, color) {
+        ctx.save();
+        ctx.font = '800 12px system-ui, sans-serif';
+        const paddingX = 14;
+        const w = ctx.measureText(text).width + paddingX * 2;
+        const h = 28;
+
+        const clampedX = Math.max(w / 2 + 12, Math.min(LOGICAL_W - w / 2 - 12, cx));
+        const clampedY = Math.max(h / 2 + 12, Math.min(LOGICAL_H - h / 2 - 12, cy));
+
+        ctx.shadowColor = 'rgba(2, 6, 23, 0.45)';
+        ctx.shadowBlur = 10;
+        roundRectPath(ctx, clampedX - w / 2, clampedY - h / 2, w, h, 10);
+        ctx.fillStyle = bg;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = color;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, clampedX, clampedY + 0.5);
+        ctx.restore();
+      }
+
+      function drawContextualPrompt() {
+        if (game.phase !== 'playing') return;
+        const p = game.player;
+        let promptText = null;
+        let promptColor = '#0284c7';
+
+        if (!p.carryingIp && isPlayerNearPortaria() && game.queue.length > 0) {
+          promptText = '[Espaço] Pegar Encomenda';
+          promptColor = '#0284c7';
+        } else if (p.carryingIp && isPlayerInBroadcastZone()) {
+          promptText = '[G] ou [Espaço] Disparar Buzina de Broadcast';
+          promptColor = '#e11d48';
+        } else if (p.carryingIp) {
+          const nearDoor = getNearestDoor();
+          if (nearDoor) {
+            promptText = `[Espaço] Entregar na Porta ${nearDoor.mac}`;
+            promptColor = '#059669';
+          }
+        }
+
+        if (!promptText) return;
+
+        ctx.save();
+        ctx.font = '800 11.5px system-ui, sans-serif';
+        const w = ctx.measureText(promptText).width + 22;
+        const h = 24;
+        const px = Math.max(w / 2 + 14, Math.min(LOGICAL_W - w / 2 - 14, p.x));
+        const py = Math.min(LOGICAL_H - 28, p.y + 34);
+
+        roundRectPath(ctx, px - w / 2, py - h / 2, w, h, 999);
+        ctx.fillStyle = promptColor;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(promptText, px, py + 0.5);
+        ctx.restore();
+      }
+
+      function roundRectPath(c, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        c.beginPath();
+        c.moveTo(x + radius, y);
+        c.arcTo(x + w, y, x + w, y + h, radius);
+        c.arcTo(x + w, y + h, x, y + h, radius);
+        c.arcTo(x, y + h, x, y, radius);
+        c.arcTo(x, y, x + w, y, radius);
+        c.closePath();
+      }
+
+      /* -----------------------------------------------------------------------
+         12. LOOP PRINCIPAL (REQUESTANIMATIONFRAME)
+      ----------------------------------------------------------------------- */
+      function gameLoop(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+        lastTimestamp = timestamp;
+
+        update(dt);
+        draw();
+
+        animFrameId = requestAnimationFrame(gameLoop);
+      }
+
+      /* -----------------------------------------------------------------------
+         13. EVENTOS DE TECLADO, CLIQUES E CONTROLES TÁTEIS
+      ----------------------------------------------------------------------- */
+      function setupEvents() {
+        window.addEventListener('resize', resizeCanvas);
+
+        window.addEventListener('keydown', (e) => {
+          const code = e.code;
+
+          if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+            if (game && game.phase === 'playing') {
+              e.preventDefault();
+            }
+          }
+
+          if (code === 'ArrowUp' || code === 'KeyW') keys.up = true;
+          if (code === 'ArrowDown' || code === 'KeyS') keys.down = true;
+          if (code === 'ArrowLeft' || code === 'KeyA') keys.left = true;
+          if (code === 'ArrowRight' || code === 'KeyD') keys.right = true;
+
+          if (e.repeat) return;
+
+          if (code === 'Space' || code === 'KeyB') {
+            handlePrimaryAction();
+          } else if (code === 'KeyG') {
+            triggerBroadcast();
+          } else if (code === 'Escape' && !ui.helpModal.classList.contains('hidden')) {
+            ui.helpModal.classList.add('hidden');
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          const code = e.code;
+          if (code === 'ArrowUp' || code === 'KeyW') keys.up = false;
+          if (code === 'ArrowDown' || code === 'KeyS') keys.down = false;
+          if (code === 'ArrowLeft' || code === 'KeyA') keys.left = false;
+          if (code === 'ArrowRight' || code === 'KeyD') keys.right = false;
+        });
+
+        window.addEventListener('blur', () => {
+          keys.up = keys.down = keys.left = keys.right = false;
+        });
+
+        ui.btnStartGame.addEventListener('click', () => {
+          sound.ensureContext();
+          sound.playPickup();
+          ui.startModal.classList.add('hidden');
+          game.phase = 'playing';
+          showToast('Vá até a Portaria abaixo e aperte [Espaço] para pegar a 1ª encomenda!', 'info', 3600);
+        });
+
+        ui.btnPlayAgain.addEventListener('click', () => {
+          sound.ensureContext();
+          sound.playPickup();
+          initGame(false);
+        });
+
+        ui.btnRestartTop.addEventListener('click', () => {
+          sound.ensureContext();
+          initGame(false);
+        });
+
+        ui.btnHelp.addEventListener('click', () => {
+          ui.helpModal.classList.remove('hidden');
+        });
+
+        ui.btnCloseHelp.addEventListener('click', () => {
+          ui.helpModal.classList.add('hidden');
+        });
+
+        ui.btnMute.addEventListener('click', () => {
+          const isMuted = sound.toggleMute();
+          ui.iconSoundOn.style.display = isMuted ? 'none' : 'block';
+          ui.iconSoundOff.style.display = isMuted ? 'block' : 'none';
+          showToast(isMuted ? 'Áudio silenciado.' : 'Áudio sintetizado ativado.', 'info', 1800);
+        });
+
+        ui.btnQuickAction.addEventListener('click', () => {
+          sound.ensureContext();
+          handlePrimaryAction();
+        });
+
+        ui.btnQuickBroadcast.addEventListener('click', () => {
+          sound.ensureContext();
+          triggerBroadcast();
+        });
+
+        ui.btnTouchAction.addEventListener('click', () => {
+          sound.ensureContext();
+          handlePrimaryAction();
+        });
+
+        ui.btnTouchBroadcast.addEventListener('click', () => {
+          sound.ensureContext();
+          triggerBroadcast();
+        });
+
+        const dpadButtons = document.querySelectorAll('.dpad-btn');
+        dpadButtons.forEach((btn) => {
+          const dir = btn.dataset.dir;
+          const press = (ev) => {
+            ev.preventDefault();
+            sound.ensureContext();
+            keys[dir] = true;
+            btn.classList.add('active');
+          };
+          const release = (ev) => {
+            ev.preventDefault();
+            keys[dir] = false;
+            btn.classList.remove('active');
+          };
+
+          btn.addEventListener('pointerdown', press);
+          btn.addEventListener('pointerup', release);
+          btn.addEventListener('pointerleave', release);
+          btn.addEventListener('pointercancel', release);
+        });
+      }
+
+      /* -----------------------------------------------------------------------
+         14. INICIALIZAÇÃO SEGURA NO WINDOW.ONLOAD
+      ----------------------------------------------------------------------- */
+      window.onload = function () {
+        resizeCanvas();
+        setupEvents();
+        initGame(true);
+        if (animFrameId) cancelAnimationFrame(animFrameId);
+        lastTimestamp = 0;
+        animFrameId = requestAnimationFrame(gameLoop);
+      };
+    })();
+  </script>
+</body>
+</html>

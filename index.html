@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Suíte de Simuladores de Redes Locais (REA) — PPGCOMP / UFPA</title>
+  <style>
+    :root {
+      --bg-deep: #070c18;
+      --border: rgba(148, 163, 184, 0.22);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 0%, #152547 0%, var(--bg-deep) 70%);
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.5;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 40px 20px 28px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    header {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 5px 14px;
+      border-radius: 999px;
+    }
+
+    h1 {
+      font-size: clamp(1.6rem, 3.5vw, 2.3rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, #fde68a, #f8fafc 48%, #6ee7b7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      max-width: 720px;
+      color: #cbd5e1;
+      font-size: 0.98rem;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      background: linear-gradient(160deg, rgba(22, 34, 58, 0.96), rgba(11, 18, 34, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42);
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(148, 163, 184, 0.48);
+    }
+
+    .card-tag {
+      display: inline-flex;
+      align-self: flex-start;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .tag-mod1 {
+      background: rgba(245, 158, 11, 0.15);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+
+    .tag-mod2 {
+      background: rgba(56, 189, 248, 0.15);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+
+    .card h2 { font-size: 1.3rem; font-weight: 800; color: #ffffff; }
+    .card p { font-size: 0.9rem; color: #cbd5e1; flex: 1; }
+
+    .topics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      list-style: none;
+    }
+
+    .topics li {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 8px;
+    }
+
+    .btn-play {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 0.94rem;
+      padding: 12px 18px;
+      border-radius: 12px;
+      color: #ffffff;
+      margin-top: 4px;
+      transition: filter 0.2s ease, transform 0.15s ease;
+    }
+
+    .btn-play:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn-mod1 { background: linear-gradient(135deg, #d97706, #10b981); }
+    .btn-mod2 { background: linear-gradient(135deg, #0284c7, #10b981); }
+
+    .info-box {
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+      font-size: 0.86rem;
+      color: #cbd5e1;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    footer {
+      border-top: 1px solid rgba(148, 163, 184, 0.15);
+      padding: 18px 20px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    footer a { color: #7dd3fc; text-decoration: none; font-weight: 600; }
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <span class="badge">PPGCOMP / UFPA • Tópicos Especiais em Computação (TEEC)</span>
+      <h1>Suíte de Simuladores de Redes Locais</h1>
+      <p class="subtitle">
+        Recursos Educacionais Abertos (REA) interativos em HTML5, Canvas 2D e Web Audio API para o ensino prático de Camadas 1 e 2 (Meio Compartilhado, Comutação e Protocolo ARP).
+      </p>
+    </header>
+
+    <section class="cards" aria-label="Módulos disponíveis">
+      <article class="card">
+        <span class="card-tag tag-mod1">Módulo 1 • Camada Física e Enlace</span>
+        <h2>Túnel CSMA/CD: Do Hub ao Switch</h2>
+        <p>
+          Controle o mensageiro para entregar 8 pacotes do Host A ao Host B. Escute a portadora no túnel opaco do Hub, vivencie colisões, Sinal de Jam e Backoff exponencial, e depois evolua para as 4 pistas Full-Duplex do Switch.
+        </p>
+        <ul class="topics">
+          <li>CSMA/CD</li>
+          <li>Half-Duplex vs. Full-Duplex</li>
+          <li>Domínio de Colisão</li>
+          <li>Backoff Exponencial</li>
+        </ul>
+        <a class="btn-play btn-mod1" href="Jogo01-Tunel.html">Abrir Simulador 01 →</a>
+      </article>
+
+      <article class="card">
+        <span class="card-tag tag-mod2">Módulo 2 • Resolução Lógico-Física</span>
+        <h2>Condomínio ARP: Missão IP → MAC</h2>
+        <p>
+          Atue como entregador da LAN entregando 10 encomendas endereçadas apenas por IP em portas marcadas só com MAC. Dispare o ARP Request em Broadcast no saguão e aproveite a Tabela ARP (Cache Hit) para entregas silenciosas.
+        </p>
+        <ul class="topics">
+          <li>IP vs. MAC</li>
+          <li>Broadcast (FF:FF)</li>
+          <li>ARP Reply (Unicast)</li>
+          <li>Cache ARP</li>
+        </ul>
+        <a class="btn-play btn-mod2" href="Jogo02-EntregadorARP.html">Abrir Simulador 02 →</a>
+      </article>
+    </section>
+
+    <section class="info-box">
+      <div><strong>Execução Offline-First:</strong> cada simulador é um arquivo HTML autocontido (~120 KB) sem dependências externas.</div>
+      <div><strong>Autor:</strong> Rogério Rodrigues Melo • <strong>Docente:</strong> Profª Drª Yomara Pinheiro Pires</div>
+    </section>
+  </main>
+
+  <footer>
+    <strong>Suíte de Simuladores de Redes Locais</strong> © 2026 por <em>Rogério Rodrigues Melo</em> (TEEC / PPGCOMP / UFPA) está licenciado sob
+    <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br" target="_blank" rel="license noopener noreferrer">CC BY-SA 4.0</a>
+    •
+    <a href="https://github.com/roogermello/redes-locais-simuladores-rea" target="_blank" rel="noopener noreferrer">Código-fonte aberto no GitHub</a>
+  </footer>
+</body>
+</html>
